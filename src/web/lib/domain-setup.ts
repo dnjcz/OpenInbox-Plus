@@ -14,11 +14,11 @@ export async function runDomainSetup(domainId: number, onSteps: (s: DomainSetupS
     onSteps(r.steps);
     if (r.done) return { done: true };
     const failed = r.steps.find((s) => s.status === 'error');
-    if (failed) return { done: false, error: failed.message ?? 'A step failed.', step: failed.label };
+    if (failed) return { done: false, error: failed.message ?? '某个步骤执行失败。', step: failed.label };
     waiting = r.steps.find((s) => s.status === 'running');
     if (waiting) await new Promise((res) => setTimeout(res, POLL_MS));
   }
   return waiting
-    ? { done: false, error: 'Cloudflare still has not finished turning on Email Routing. It can take a few minutes: retry shortly.', step: waiting.label }
+    ? { done: false, error: 'Cloudflare 尚未完成启用电子邮件路由，这可能需要几分钟时间，请稍后重试。', step: waiting.label }
     : { done: false };
 }

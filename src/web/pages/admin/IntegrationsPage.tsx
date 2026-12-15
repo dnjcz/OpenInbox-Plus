@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, CircleCheck, CircleX, Cloud, Ellipsis, ExternalLink, HardDrive, KeyRound, Lock, Pencil, Plug, RefreshCw, Star, Trash2, TriangleAlert, Webhook } from 'lucide-react';
+import { CircleCheck, CircleX, Cloud, Ellipsis, ExternalLink, HardDrive, KeyRound, Lock, Pencil, Plug, RefreshCw, Star, Trash2, TriangleAlert, Webhook } from 'lucide-react';
 import { del, get, patch, post, errorText } from '../../lib/api';
 import { num, timeAgo } from '../../lib/format';
 import { useAction, useInvalidate } from '../../lib/hooks';
@@ -19,7 +19,7 @@ export function IntegrationsPage() {
   }, []);
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="Integrations" description="Sending providers, your Cloudflare connection and optional attachment storage." />
+      <PageHeader title="集成服务" description="管理发信服务、Cloudflare 连接以及可选的附件存储。" />
       <ProvidersSection />
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <CloudflareSection />
@@ -48,8 +48,8 @@ function ProvidersSection() {
   return (
     <section className="flex flex-col gap-3">
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-        <h2 className="text-sm font-semibold">Sending providers</h2>
-        <p className="text-[12.5px] text-muted text-pretty">Cloudflare receives your mail; a provider sends it. Tried in fallback order when one hits its limit or fails.</p>
+        <h2 className="text-sm font-semibold">发信服务</h2>
+        <p className="text-[12.5px] text-muted text-pretty">Cloudflare 负责接收邮件，发信服务负责发送邮件。当某个服务达到额度上限或发送失败时，将按优先级顺序自动切换。</p>
       </div>
       {providers.isLoading ? <PageSpinner /> : providers.data?.map((p) => <ProviderCard key={p.id} provider={p} onChanged={refresh} />)}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -65,10 +65,10 @@ function ProvidersSection() {
                 </div>
               </div>
               <div className="mt-auto flex w-full items-center justify-between gap-2">
-                <StatusPill tone={connected ? 'success' : 'neutral'}>{connected ? 'Connected' : 'Not connected'}</StatusPill>
+                <StatusPill tone={connected ? 'success' : 'neutral'}>{connected ? '已连接' : '未连接'}</StatusPill>
                 <span className="flex h-7 items-center gap-1.5 rounded-[7px] border border-border px-2.5 text-[12.5px] font-medium whitespace-nowrap shadow-card">
                   <Plug className="h-3.5 w-3.5" />
-                  {connected ? 'Add another' : 'Connect'}
+                  {connected ? '继续添加' : '连接'}
                 </span>
               </div>
             </button>
@@ -96,7 +96,7 @@ function Usage({ label, used, limit }: { label: string; used: number; limit: num
         <span className="flex-1 text-muted">{label}</span>
         <span className="tabular-nums">
           <b className="font-semibold">{num(used)}</b>
-          <span className="text-faint"> / {limit !== null ? num(limit) : 'no cap'}</span>
+          <span className="text-faint"> / {limit !== null ? num(limit) : '不限'}</span>
         </span>
       </div>
       {limit !== null && <Meter value={used} max={limit} />}
@@ -118,32 +118,32 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
         <div className="min-w-48 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{p.name}</span>
-            <StatusPill tone={p.status === 'connected' ? 'success' : p.status === 'error' ? 'danger' : 'neutral'}>{p.status === 'connected' ? 'Connected' : p.status === 'error' ? 'Error' : 'Not checked'}</StatusPill>
+            <StatusPill tone={p.status === 'connected' ? 'success' : p.status === 'error' ? 'danger' : 'neutral'}>{p.status === 'connected' ? '已连接' : p.status === 'error' ? '异常' : '未检测'}</StatusPill>
             {p.isDefault && (
               <Badge tone="primary">
-                <Star /> Default
+                <Star /> 默认
               </Badge>
             )}
           </div>
           <div className="mt-0.5 text-xs text-muted">
-            Fallback order {p.priority}
+            优先级顺序 {p.priority}
             {Object.entries(p.config)
               .filter(([k]) => k !== 'password' && k !== 'apiSecret')
               .map(([k, v]) => ` · ${k}: ${v}`)
               .join('')}
-            {p.checkedAt ? ` · checked ${timeAgo(p.checkedAt)}` : ''}
+            {p.checkedAt ? ` · 检测于 ${timeAgo(p.checkedAt)}` : ''}
           </div>
           {p.lastError && <div className="mt-1 text-xs text-danger">{p.lastError}</div>}
         </div>
         <div className="flex w-full flex-col gap-1.5 sm:w-56">
-          <Usage label="Today" used={p.usedToday} limit={p.dailyLimit} />
+          <Usage label="今日" used={p.usedToday} limit={p.dailyLimit} />
           {p.monthlyLimit !== null && (
             <div className="mt-1 flex flex-col gap-1.5">
-              <Usage label="This month" used={p.usedMonth} limit={p.monthlyLimit} />
+              <Usage label="本月" used={p.usedMonth} limit={p.monthlyLimit} />
             </div>
           )}
         </div>
-        <Menu className="w-[260px]" trigger={({ onClick }) => <IconButton label="Provider actions" onClick={onClick} icon={<Ellipsis />} />}>
+        <Menu className="w-[260px]" trigger={({ onClick }) => <IconButton label="发信服务操作" onClick={onClick} icon={<Ellipsis />} />}>
           <MenuItem
             icon={<RefreshCw />}
             onClick={() =>
@@ -154,19 +154,19 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
                   onChanged();
                   if (!r.ok) throw new Error(r.message);
                 },
-                'Connection works',
+                '连接正常',
               )
             }
           >
-            Test connection
+            测试连接
           </MenuItem>
           {!p.isDefault && (
-            <MenuItem icon={<Star />} onClick={() => run('default', () => patch(`/admin/providers/${p.id}`, { isDefault: true }).then(onChanged), 'Default provider changed')}>
-              Make default
+            <MenuItem icon={<Star />} onClick={() => run('default', () => patch(`/admin/providers/${p.id}`, { isDefault: true }).then(onChanged), '默认发信服务已更新')}>
+              设为默认
             </MenuItem>
           )}
           <MenuItem icon={<Pencil />} onClick={() => setEditing(true)}>
-            Edit limits and credentials
+            编辑限额与凭据
           </MenuItem>
           {PROVIDER_INFO[p.type].hasWebhookApi && (
             <MenuItem
@@ -177,18 +177,18 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
                   async () => {
                     const r = await post<{ ok: boolean }>(`/admin/providers/${p.id}/webhook`);
                     onChanged();
-                    if (!r.ok) throw new Error('The provider did not accept the webhook. Register it in their dashboard instead.');
+                    if (!r.ok) throw new Error('服务商未接受该 Webhook，请前往其控制台手动注册。');
                   },
-                  'Delivery webhook registered',
+                  '投递状态 Webhook 已注册',
                 )
               }
             >
-              {p.webhook ? 'Re-register delivery webhook' : 'Register delivery webhook'}
+              {p.webhook ? '重新注册投递状态 Webhook' : '注册投递状态 Webhook'}
             </MenuItem>
           )}
           <MenuSeparator />
           <MenuItem icon={<Trash2 />} danger onClick={() => setRemoving(true)}>
-            Remove
+            移除
           </MenuItem>
         </Menu>
       </div>
@@ -199,18 +199,18 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
               <div className="flex flex-wrap items-center gap-2.5 px-5 py-2.5">
                 <StatusDot tone={d.status === 'verified' ? 'success' : d.status === 'failed' ? 'danger' : 'warning'} />
                 <span className="text-[13px] font-medium">{d.name}</span>
-                <span className="text-xs text-muted">{d.status === 'verified' ? 'Verified for sending' : d.lastError || 'Waiting for verification'}</span>
+                <span className="text-xs text-muted">{d.status === 'verified' ? '发信验证已通过' : d.lastError || '等待验证中'}</span>
                 <div className="flex-1" />
                 <Button size="xs" variant="ghost" onClick={() => setExpanded(expanded === d.domainId ? null : d.domainId)}>
-                  {expanded === d.domainId ? 'Hide' : 'DNS records'}
+                  {expanded === d.domainId ? '收起' : 'DNS 记录'}
                 </Button>
                 {d.status !== 'verified' && (
                   <Button size="xs" loading={busy === `check-${d.domainId}`} onClick={() => run(`check-${d.domainId}`, () => post(`/admin/providers/${p.id}/domains/${d.domainId}/check`).then(onChanged))}>
-                    Check now
+                    立即检查
                   </Button>
                 )}
-                <Button size="xs" variant="ghost" loading={busy === `sync-${d.domainId}`} onClick={() => run(`sync-${d.domainId}`, () => post(`/admin/providers/${p.id}/domains/${d.domainId}`).then(onChanged), 'DNS records written')}>
-                  Rewrite DNS
+                <Button size="xs" variant="ghost" loading={busy === `sync-${d.domainId}`} onClick={() => run(`sync-${d.domainId}`, () => post(`/admin/providers/${p.id}/domains/${d.domainId}`).then(onChanged), 'DNS 记录已写入')}>
+                  重写 DNS
                 </Button>
               </div>
               {expanded === d.domainId && (
@@ -218,10 +218,10 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
                   <table className="w-full text-xs">
                     <thead className="bg-surface-2 text-left text-faint">
                       <tr className="[&>th]:px-3 [&>th]:py-2 [&>th]:font-medium">
-                        <th>Type</th>
-                        <th>Name</th>
-                        <th>Value</th>
-                        <th>Status</th>
+                        <th>类型</th>
+                        <th>名称</th>
+                        <th>记录值</th>
+                        <th>状态</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -246,10 +246,10 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
             <div key={d.id} className="flex items-center gap-2.5 border-b border-border px-5 py-2.5 last:border-0">
               <StatusDot tone="neutral" />
               <span className="text-[13px] font-medium">{d.name}</span>
-              <span className="text-xs text-muted">Not set up with {p.name}</span>
+              <span className="text-xs text-muted">尚未在 {p.name} 中配置</span>
               <div className="flex-1" />
-              <Button size="xs" variant="primary" loading={busy === `sync-${d.id}`} onClick={() => run(`sync-${d.id}`, () => post(`/admin/providers/${p.id}/domains/${d.id}`).then(onChanged), 'Domain set up')}>
-                Set up sending
+              <Button size="xs" variant="primary" loading={busy === `sync-${d.id}`} onClick={() => run(`sync-${d.id}`, () => post(`/admin/providers/${p.id}/domains/${d.id}`).then(onChanged), '域名发信已配置')}>
+                配置发信
               </Button>
             </div>
           ))}
@@ -258,8 +258,8 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
       {!PROVIDER_INFO[p.type].hasDomainApi && (
         <div className="border-t border-border px-5 py-3 text-xs text-muted text-pretty">
           {p.type === 'cloudflare'
-            ? 'Cloudflare has no sending-domain API: enable Email Sending for each domain in the Cloudflare dashboard (Email Service > Email Sending). Cloudflare manages SPF and DKIM once the domain is onboarded there.'
-            : "SMTP has no domain API: publish your SMTP provider's SPF and DKIM records for each domain yourself. Domain health shows whether SPF includes them."}
+            ? 'Cloudflare 暂未提供发信域名 API：请在 Cloudflare 控制台（Email Service > Email Sending）中为每个域名启用 Email Sending。接入后 Cloudflare 会自动管理 SPF 与 DKIM。'
+            : 'SMTP 不支持域名自动配置 API：请自行在域名 DNS 中发布 SMTP 服务商要求的 SPF 与 DKIM 记录。“健康检查”会显示 SPF 是否已包含相关配置。'}
         </div>
       )}
       {editing && (
@@ -277,8 +277,8 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
         danger
         icon={<Trash2 />}
         onClose={() => setRemoving(false)}
-        title={`Remove ${p.name}?`}
-        confirmLabel="Remove"
+        title={`移除 ${p.name}？`}
+        confirmLabel="移除"
         loading={busy === 'remove'}
         onConfirm={() =>
           run(
@@ -288,11 +288,11 @@ function ProviderCard({ provider: p, onChanged }: { provider: ProviderInfo; onCh
                 setRemoving(false);
                 onChanged();
               }),
-            'Provider removed',
+            '发信服务已移除',
           )
         }
       >
-        OpenInbox stops sending through it. DNS records stay in place. Domains set to send through it must be switched first.
+        OpenInbox 将停止通过该服务发信，已写入的 DNS 记录会保留。若已有域名指定使用该服务发信，请先切换其发信通道。
       </ConfirmDialog>
     </Card>
   );
@@ -302,31 +302,31 @@ function credentialFields(type: ProviderType) {
   if (type === 'cloudflare') return [];
   if (type === 'smtp')
     return [
-      { key: 'host', label: 'SMTP server', placeholder: 'smtp.example.com' },
-      { key: 'port', label: 'Port', placeholder: '587' },
-      { key: 'username', label: 'Username', placeholder: '' },
-      { key: 'password', label: 'Password', placeholder: '', secret: true },
+      { key: 'host', label: 'SMTP 服务器', placeholder: 'smtp.example.com' },
+      { key: 'port', label: '端口', placeholder: '587' },
+      { key: 'username', label: '用户名', placeholder: '' },
+      { key: 'password', label: '密码', placeholder: '', secret: true },
     ];
   if (type === 'mailjet')
     return [
-      { key: 'apiKey', label: 'API key', placeholder: '' },
-      { key: 'apiSecret', label: 'Secret key', placeholder: '', secret: true },
+      { key: 'apiKey', label: 'API 密钥', placeholder: '' },
+      { key: 'apiSecret', label: 'Secret 密钥', placeholder: '', secret: true },
     ];
-  return [{ key: 'apiKey', label: 'API key', placeholder: type === 'resend' ? 're_...' : 'xkeysib-...', secret: true }];
+  return [{ key: 'apiKey', label: 'API 密钥', placeholder: type === 'resend' ? 're_...' : 'xkeysib-...', secret: true }];
 }
 
 const KEY_HELP: Record<ProviderType, { href: string; text: string }> = {
-  cloudflare: { href: 'https://developers.cloudflare.com/email-service/', text: 'Sends with the Cloudflare API token OpenInbox already uses, so there is no key to paste. Cloudflare requires a Workers Paid plan, and each sending domain has to be onboarded in the dashboard first.' },
-  resend: { href: 'https://resend.com/api-keys', text: 'Create a key with Full access in Resend → API Keys (full access lets OpenInbox verify domains for you).' },
-  brevo: { href: 'https://app.brevo.com/settings/keys/api', text: 'Create an API key in Brevo → SMTP & API → API Keys.' },
-  mailjet: { href: 'https://app.mailjet.com/account/apikeys', text: 'Find your API key and secret key in Mailjet → Account settings → API Key Management.' },
-  smtp: { href: '', text: 'Use port 587 (STARTTLS) or 465 (TLS). Port 25 is blocked on Cloudflare Workers.' },
+  cloudflare: { href: 'https://developers.cloudflare.com/email-service/', text: '复用 OpenInbox 已连接的 Cloudflare API 令牌发信，无需额外填写密钥。注意：Cloudflare 发信服务需要 Workers 付费版套餐，且每个发信域名需先在 Cloudflare 控制台完成接入。' },
+  resend: { href: 'https://resend.com/api-keys', text: '请在 Resend → API Keys 中创建一个拥有完全访问权限（Full access）的密钥，以便 OpenInbox 自动为您完成域名验证。' },
+  brevo: { href: 'https://app.brevo.com/settings/keys/api', text: '请在 Brevo → SMTP & API → API Keys 中创建 API 密钥。' },
+  mailjet: { href: 'https://app.mailjet.com/account/apikeys', text: '请在 Mailjet → Account settings → API Key Management 中获取 API Key 和 Secret Key。' },
+  smtp: { href: '', text: '请使用 587 端口（STARTTLS）或 465 端口（TLS）。Cloudflare Workers 已封禁 25 端口。' },
 };
 
 const encrypted: ReactNode = (
   <>
     <Lock className="h-[13px] w-[13px]" />
-    Encrypted at rest
+    静态加密存储
   </>
 );
 
@@ -369,19 +369,19 @@ function ConnectDialog({ type, onClose, onConnected }: { type: ProviderType; onC
     <Dialog
       open
       onClose={result ? onConnected : onClose}
-      title={`Connect ${info.label}`}
-      description={type === 'smtp' ? 'Any provider that gives you SMTP credentials.' : type === 'cloudflare' ? 'Sends through Cloudflare with the API token you connected. No separate credentials.' : `Free tier: ${info.freeTier}.`}
+      title={`连接 ${info.label}`}
+      description={type === 'smtp' ? '支持任何提供 SMTP 凭据的邮件服务商。' : type === 'cloudflare' ? '使用您已连接的 Cloudflare API 令牌发信，无需单独配置凭据。' : `免费额度：${info.freeTier}。`}
       footerStart={!result && encrypted}
       footer={
         result ? (
           <Button variant="primary" onClick={onConnected}>
-            Done
+            完成
           </Button>
         ) : (
           <>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose}>取消</Button>
             <Button variant="primary" type="submit" form="connect-provider" loading={busy}>
-              Connect
+              连接
             </Button>
           </>
         )
@@ -389,13 +389,13 @@ function ConnectDialog({ type, onClose, onConnected }: { type: ProviderType; onC
     >
       {result ? (
         <div className="space-y-3">
-          <Alert tone="success" title={`${info.label} connected`}>
-            {result.note ?? 'Credentials work. Domain setup results:'}
+          <Alert tone="success" title={`已连接 ${info.label}`}>
+            {result.note ?? '凭据验证通过。域名配置结果如下：'}
           </Alert>
           {result.domains.map((d) => (
             <div key={d.domainId} className="flex items-center gap-2 text-[13px]">
               {d.status === 'verified' ? <CircleCheck className="h-4 w-4 text-success" /> : d.status === 'failed' ? <CircleX className="h-4 w-4 text-danger" /> : <TriangleAlert className="h-4 w-4 text-warning" />}
-              <span>{d.status === 'verified' ? 'Verified' : d.status === 'failed' ? (d.error ?? 'Failed') : 'DNS written; waiting for the provider to verify (usually a few minutes)'}</span>
+              <span>{d.status === 'verified' ? '已验证' : d.status === 'failed' ? (d.error ?? '验证失败') : 'DNS 记录已写入，正在等待服务商验证（通常需要几分钟）'}</span>
             </div>
           ))}
         </div>
@@ -406,7 +406,7 @@ function ConnectDialog({ type, onClose, onConnected }: { type: ProviderType; onC
             {KEY_HELP[type].text}{' '}
             {KEY_HELP[type].href && (
               <a href={KEY_HELP[type].href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-medium text-primary-text hover:underline">
-                Open <ExternalLink className="h-3 w-3" />
+                前往获取 <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </p>
@@ -421,7 +421,7 @@ function ConnectDialog({ type, onClose, onConnected }: { type: ProviderType; onC
               </Field>
             ))}
             {type === 'smtp' && (
-              <Field label="Security" className="sm:col-span-2">
+              <Field label="加密方式" className="sm:col-span-2">
                 <div className="grid">
                   <SegmentedControl
                     value={security}
@@ -434,15 +434,15 @@ function ConnectDialog({ type, onClose, onConnected }: { type: ProviderType; onC
                 </div>
               </Field>
             )}
-            <Field label="Daily limit">
-              <Input type="number" min={0} value={daily} onChange={(e) => setDaily(e.target.value)} placeholder="No cap" />
+            <Field label="每日上限">
+              <Input type="number" min={0} value={daily} onChange={(e) => setDaily(e.target.value)} placeholder="不限" />
             </Field>
-            <Field label="Monthly limit">
-              <Input type="number" min={0} value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="No cap" />
+            <Field label="每月上限">
+              <Input type="number" min={0} value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="不限" />
             </Field>
-            <p className="-mt-1.5 text-xs text-muted sm:col-span-2">Leave empty for no cap.</p>
+            <p className="-mt-1.5 text-xs text-muted sm:col-span-2">留空表示不限额度。</p>
           </div>
-          {info.hasDomainApi && <p className="text-xs text-muted text-pretty">After connecting, OpenInbox registers each of your domains with {info.label} and writes the DNS records it asks for.</p>}
+          {info.hasDomainApi && <p className="text-xs text-muted text-pretty">连接成功后，OpenInbox 会自动将您的所有域名注册到 {info.label} 并写入所需的 DNS 记录。</p>}
         </form>
       )}
     </Dialog>
@@ -461,11 +461,11 @@ function EditProviderDialog({ provider: p, onClose, onSaved }: { provider: Provi
     <Dialog
       open
       onClose={onClose}
-      title={`Edit ${p.name}`}
+      title={`编辑 ${p.name}`}
       footerStart={encrypted}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>取消</Button>
           <Button
             variant="primary"
             loading={!!busy}
@@ -483,39 +483,39 @@ function EditProviderDialog({ provider: p, onClose, onSaved }: { provider: Provi
                   if (secret) await post(`/admin/providers/${p.id}/webhook-secret`, { secret });
                   onSaved();
                 },
-                'Saved',
+                '已保存',
               )
             }
           >
-            Save
+            保存
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Name">
+        <Field label="名称">
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Daily limit">
-            <Input type="number" value={daily} onChange={(e) => setDaily(e.target.value)} placeholder="No cap" />
+          <Field label="每日上限">
+            <Input type="number" value={daily} onChange={(e) => setDaily(e.target.value)} placeholder="不限" />
           </Field>
-          <Field label="Monthly limit">
-            <Input type="number" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="No cap" />
+          <Field label="每月上限">
+            <Input type="number" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="不限" />
           </Field>
-          <Field label="Fallback order" hint="Lower goes first.">
+          <Field label="优先级顺序" hint="数值越小越优先使用。">
             <Input type="number" value={priority} onChange={(e) => setPriority(e.target.value)} />
           </Field>
         </div>
         {credentialFields(p.type).length > 0 && <div className="space-y-3 rounded-[10px] border border-border p-3.5">
-          <div className="text-xs font-medium text-muted">Credentials (leave masked values to keep them)</div>
+          <div className="text-xs font-medium text-muted">凭据（保持掩码不变即可保留原密钥）</div>
           {credentialFields(p.type).map((f) => (
             <Field key={f.key} label={f.label}>
               <Input value={config[f.key] ?? ''} onChange={(e) => setConfig({ ...config, [f.key]: e.target.value })} />
             </Field>
           ))}
           {p.type === 'smtp' && (
-            <Field label="Security">
+            <Field label="加密方式">
               <Select value={config.security ?? 'starttls'} onChange={(e) => setConfig({ ...config, security: e.target.value })}>
                 <option value="starttls">STARTTLS (587)</option>
                 <option value="tls">TLS (465)</option>
@@ -524,7 +524,7 @@ function EditProviderDialog({ provider: p, onClose, onSaved }: { provider: Provi
           )}
         </div>}
         {p.type === 'resend' && (
-          <Field label="Webhook signing secret" hint="Only if you registered the webhook yourself in the Resend dashboard (whsec_…).">
+          <Field label="Webhook 签名密钥" hint="仅当您在 Resend 控制台手动注册了 Webhook 时需要填写（whsec_…）。">
             <Input value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="whsec_..." className="font-mono" />
           </Field>
         )}
@@ -548,17 +548,17 @@ function CloudflareSection() {
   const [replacing, setReplacing] = useState(false);
   const { run, busy } = useAction();
   const data = cf.data;
-  const source = data?.source === 'secret' ? 'token from the CF_API_TOKEN secret' : data?.source === 'stored' ? 'token pasted in OpenInbox' : 'no token';
+  const source = data?.source === 'secret' ? '来自 CF_API_TOKEN 环境变量密钥' : data?.source === 'stored' ? '在 OpenInbox 中粘贴的令牌' : '未配置令牌';
   return (
     <Card>
       <CardHeader
         icon={<Cloud />}
-        title="Cloudflare connection"
-        description={data ? `${data.connected ? (data.account?.name ?? 'Connected') : (data.message ?? 'No API token')} · ${source}` : undefined}
+        title="Cloudflare 连接"
+        description={data ? `${data.connected ? (data.account?.name ?? '已连接') : (data.message ?? '未配置 API 令牌')} · ${source}` : undefined}
         action={
           data?.source !== 'secret' ? (
             <Button size="xs" icon={<KeyRound />} onClick={() => setReplacing((r) => !r)}>
-              Replace API token
+              更换 API 令牌
             </Button>
           ) : undefined
         }
@@ -580,44 +580,44 @@ function CloudflareSection() {
                       setReplacing(false);
                       cf.refetch();
                     }),
-                  'Token saved',
+                  '令牌已保存',
                 );
               }}
             >
-              <Field label="Replace API token">
+              <Field label="更换 API 令牌">
                 <div className="flex gap-2">
-                  <Input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="New Cloudflare API token" required autoFocus />
+                  <Input type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="输入新的 Cloudflare API 令牌" required autoFocus />
                   <Button type="submit" variant="primary" loading={busy === 'token'} className="h-9">
-                    Save
+                    保存
                   </Button>
                 </div>
               </Field>
               <a href={tokenTemplateUrl()} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs font-medium text-primary-text hover:underline">
-                Create a token with every permission filled in <ExternalLink className="h-3 w-3" />
+                使用预填全部权限的模板创建令牌 <ExternalLink className="h-3 w-3" />
               </a>
             </form>
           )}
           <dl className="grid grid-cols-[110px_1fr] gap-y-1.5 text-[12.5px]">
-            <dt className="text-faint">Status</dt>
+            <dt className="text-faint">状态</dt>
             <dd className="flex items-center gap-1.5">
               {data?.connected ? <CircleCheck className="h-3.5 w-3.5 text-success" /> : <CircleX className="h-3.5 w-3.5 text-danger" />}
-              {data?.connected ? 'API token connected' : (data?.message ?? 'No API token')}
+              {data?.connected ? 'API 令牌已连接' : (data?.message ?? '未配置 API 令牌')}
             </dd>
-            <dt className="text-faint">Account</dt>
+            <dt className="text-faint">账户</dt>
             <dd>{data?.account?.name ?? '–'}</dd>
             <dt className="text-faint">Worker</dt>
             <dd className="flex min-w-0 items-center gap-2">
               <span className="truncate">{data?.worker?.name ? `${data.worker.name}${data.worker.subdomain ? ` (${data.worker.name}.${data.worker.subdomain}.workers.dev)` : ''}` : '–'}</span>
-              <button type="button" className="shrink-0 text-xs font-medium text-primary-text hover:underline" onClick={() => run('detect', () => post('/admin/cloudflare/detect').then(() => cf.refetch()), 'Worker detected')}>
-                {busy === 'detect' ? 'Detecting…' : 'Detect again'}
+              <button type="button" className="shrink-0 text-xs font-medium text-primary-text hover:underline" onClick={() => run('detect', () => post('/admin/cloudflare/detect').then(() => cf.refetch()), '已检测到 Worker')}>
+                {busy === 'detect' ? '正在检测…' : '重新检测'}
               </button>
             </dd>
-            <dt className="text-faint">D1 database</dt>
+            <dt className="text-faint">D1 数据库</dt>
             <dd className="truncate font-mono text-xs">{data?.worker?.d1Id ?? '–'}</dd>
           </dl>
           <div className="border-t border-border pt-3">
-            <div className="mb-1 text-xs font-medium text-faint">Permissions</div>
-            {data?.permissions.length ? <PermissionList permissions={data.permissions} compact /> : <div className="text-[13px] text-muted">Unavailable.</div>}
+            <div className="mb-1 text-xs font-medium text-faint">权限检查</div>
+            {data?.permissions.length ? <PermissionList permissions={data.permissions} compact /> : <div className="text-[13px] text-muted">暂不可用。</div>}
           </div>
         </div>
       )}
@@ -628,8 +628,13 @@ function CloudflareSection() {
 interface StorageInfo {
   mode: 'text' | 'r2';
   configured: boolean;
+  source?: 'stored' | 'env' | null;
   bucket: string | null;
   accessKeyId: string | null;
+  endpoint?: string | null;
+  region?: string | null;
+  useVpc?: boolean;
+  vpcAvailable?: boolean;
   r2Enabled: boolean | null;
   bucketPermission: boolean;
   buckets?: string[];
@@ -639,20 +644,35 @@ interface StorageInfo {
 
 function StorageSection() {
   const storage = useQuery({ queryKey: ['admin', 'storage'], queryFn: () => get<StorageInfo>('/admin/storage') });
+  const [providerKind, setProviderKind] = useState<'vpc' | 's3' | 'r2'>('s3');
   const [bucket, setBucket] = useState('openinbox-mail');
+  const [endpoint, setEndpoint] = useState('');
+  const [region, setRegion] = useState('auto');
   const [keyId, setKeyId] = useState('');
   const [secret, setSecret] = useState('');
+  const [initializedKind, setInitializedKind] = useState(false);
   const { run, busy } = useAction();
   const invalidate = useInvalidate();
   const s = storage.data;
+  if (s && !initializedKind) {
+    setInitializedKind(true);
+    if (s.useVpc || s.vpcAvailable) setProviderKind('vpc');
+    else if (s.endpoint) {
+      setProviderKind('s3');
+      setEndpoint(s.endpoint);
+    } else if (s.r2Enabled) setProviderKind('r2');
+    if (s.bucket) setBucket(s.bucket);
+    if (s.region) setRegion(s.region);
+  }
   const refresh = () => invalidate(['admin', 'storage'], ['admin', 'overview'], ['session']);
   const dash = s?.accountId ? `https://dash.cloudflare.com/${s.accountId}/r2` : 'https://dash.cloudflare.com/?to=/:account/r2';
   const link = 'inline-flex items-center gap-0.5 font-medium text-primary-text hover:underline';
+  const backendLabel = s?.useVpc ? 'FLYS-2 内网专线 (VPC)' : s?.endpoint ? `自定义 S3 (${s.endpoint})` : 'Cloudflare R2';
 
   return (
     <section id="storage" className="scroll-mt-6">
       <Card>
-        <CardHeader icon={<HardDrive />} title="Attachment storage" description={s?.mode === 'r2' ? 'Attachments are on' : 'Text-only mode'} />
+        <CardHeader icon={<HardDrive />} title="附件存储" description={s?.mode === 'r2' ? `附件存储已开启 · ${backendLabel}` : '纯文本 (D1)'} />
         {storage.isLoading ? (
           <PageSpinner />
         ) : (
@@ -661,24 +681,25 @@ function StorageSection() {
               <div className="grid">
                 <SegmentedControl
                   value={s.mode}
-                  onChange={(mode) => run('mode', () => post('/admin/storage/mode', { mode }).then(refresh), mode === 'r2' ? 'Attachments on' : 'Text-only mode on')}
+                  onChange={(mode) => run('mode', () => post('/admin/storage/mode', { mode }).then(refresh), mode === 'r2' ? '附件存储已开启' : '已切换为纯文本 (D1) 模式')}
                   options={[
-                    { value: 'text', label: 'Text-only' },
-                    { value: 'r2', label: 'R2' },
+                    { value: 'text', label: '纯文本 (D1)' },
+                    { value: 'r2', label: s.useVpc ? 'FLYS-2 内网专线 (VPC)' : s.endpoint ? '自定义 S3' : 'Cloudflare R2' },
                   ]}
                 />
               </div>
             )}
             <p className="text-[13px] leading-relaxed text-muted text-pretty">
               {s?.mode === 'r2'
-                ? `New mail is kept in full in the R2 bucket "${s.bucket}". You can attach files when composing.`
-                : "Message text is stored in D1. Attachments are listed but not kept (except on small messages), and you can't attach files when composing. R2's free tier includes 10 GB."}
+                ? `新收到的邮件原文及所有附件均会通过 ${backendLabel} 完整保存在存储桶“${s.bucket}”中，写信时也可以添加附件。`
+                : '邮件正文保存在 D1 数据库中。除体积很小的邮件外，附件仅记录文件名而不保存内容，且写信时无法添加附件。'}
             </p>
             {s?.configured && (
               <div className="flex flex-wrap items-center gap-2.5 text-[12.5px]">
-                <StatusPill tone="success">Connected</StatusPill>
+                <StatusPill tone="success">已连接</StatusPill>
                 <span className="min-w-0 flex-1 truncate text-muted">
-                  Bucket {s.bucket} · key {s.accessKeyId}
+                  存储桶 {s.bucket} · 密钥 {s.accessKeyId}
+                  {s.source === 'env' ? ' · Worker VPC 预设' : ''}
                 </span>
                 <Button
                   size="xs"
@@ -690,82 +711,84 @@ function StorageSection() {
                         const r = await post<{ ok: boolean; message?: string }>('/admin/storage/test');
                         if (!r.ok) throw new Error(r.message);
                       },
-                      'R2 works',
+                      '对象存储自检通过',
                     )
                   }
                 >
-                  Test
+                  立即自检
                 </Button>
               </div>
             )}
-            <ol className="flex flex-col gap-4">
-              <SetupStep n={1} title="Enable R2 on your Cloudflare account" done={s?.r2Enabled === true}>
-                R2 has a free tier (10 GB), but Cloudflare asks for a payment method before turning it on.{' '}
-                <a href={dash} target="_blank" rel="noreferrer" className={link}>
-                  Open R2 <ExternalLink className="h-3 w-3" />
-                </a>
-                {s?.r2Enabled === false && <div className="mt-1 text-warning">R2 is not enabled on this account yet.</div>}
-              </SetupStep>
-              <SetupStep n={2} title="Create a bucket" done={s?.configured || s?.buckets?.includes(bucket)}>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Input value={bucket} onChange={(e) => setBucket(e.target.value.toLowerCase())} className="max-w-60 font-mono text-xs" aria-label="Bucket name" />
-                  {s?.buckets?.includes(bucket) ? (
-                    <span className="self-center text-xs text-muted">This bucket exists. Next, its keys.</span>
-                  ) : s?.bucketPermission ? (
-                    <Button size="sm" className="h-9" loading={busy === 'bucket'} onClick={() => run('bucket', () => post('/admin/storage/bucket', { bucket }).then(refresh), `Bucket ${bucket} is ready`)}>
-                      Create it for me
-                    </Button>
-                  ) : (
-                    <span className="self-center text-xs text-muted">Create it in the R2 dashboard (the token lacks R2 permission), then enter its name here.</span>
-                  )}
+            <div className="grid gap-3 border-t border-border pt-3">
+              <div className="text-xs font-medium text-muted">存储服务类型</div>
+              <SegmentedControl
+                value={providerKind}
+                onChange={(v) => setProviderKind(v as 'vpc' | 's3' | 'r2')}
+                options={[
+                  ...(s?.vpcAvailable ? [{ value: 'vpc', label: 'FLYS-2 内网专线 (VPC)' }] : []),
+                  { value: 's3', label: '自定义 S3' },
+                  { value: 'r2', label: 'Cloudflare R2' },
+                ]}
+              />
+              {providerKind === 'r2' && (
+                <div className="text-[12.5px] text-muted">
+                  R2 提供 10 GB 免费存储额度，但需要在 Cloudflare 账户中绑定付款方式。{' '}
+                  <a href={dash} target="_blank" rel="noreferrer" className={link}>
+                    打开 R2 <ExternalLink className="h-3 w-3" />
+                  </a>
+                  {' · '}
+                  <a href={`${dash}/api-tokens`} target="_blank" rel="noreferrer" className={link}>
+                    R2 API 令牌 <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
-              </SetupStep>
-              <SetupStep n={3} title="Create an R2 API token and paste its S3 keys" done={s?.configured}>
-                Permission: <b className="font-medium text-fg">Object Read &amp; Write</b>, scoped to that bucket.{' '}
-                <a href={`${dash}/api-tokens`} target="_blank" rel="noreferrer" className={link}>
-                  Open R2 API tokens <ExternalLink className="h-3 w-3" />
-                </a>
-                <form
-                  className="mt-3 grid gap-2.5"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    run(
-                      'connect',
-                      () =>
-                        post('/admin/storage/r2', { bucket, accessKeyId: keyId, secretAccessKey: secret }).then(() => {
-                          setSecret('');
-                          refresh();
-                        }),
-                      'Attachments are on',
-                    );
-                  }}
-                >
-                  <Input value={keyId} onChange={(e) => setKeyId(e.target.value)} placeholder="Access Key ID" className="font-mono text-xs" required />
-                  <Input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Secret Access Key" required />
-                  <div>
-                    <Button type="submit" variant="primary" loading={busy === 'connect'}>
-                      Check and turn on
-                    </Button>
-                  </div>
-                </form>
-              </SetupStep>
-            </ol>
-            <p className="text-xs text-faint text-pretty">The keys are stored encrypted in D1 and used through R2's S3 API, so redeploys never undo this. Mail that arrived in text-only mode stays text-only.</p>
+              )}
+              {providerKind === 'vpc' && (
+                <div className="text-[12.5px] text-muted">
+                  通过 Cloudflare Tunnel + Workers VPC 直连部署在 FLYS-2 上的私有自建 S3 服务（无需开放公网端口，也无需绑定信用卡）。
+                </div>
+              )}
+              <form
+                className="grid gap-2.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(
+                    'connect',
+                    () =>
+                      post('/admin/storage/r2', {
+                        bucket,
+                        accessKeyId: keyId,
+                        secretAccessKey: secret,
+                        useVpc: providerKind === 'vpc',
+                        endpoint: providerKind === 's3' ? endpoint : providerKind === 'vpc' ? endpoint || undefined : undefined,
+                        region: providerKind === 'r2' ? 'auto' : region || 'auto',
+                      }).then(() => {
+                        setSecret('');
+                        refresh();
+                      }),
+                    '附件存储已开启',
+                  );
+                }}
+              >
+                <Input value={bucket} onChange={(e) => setBucket(e.target.value.toLowerCase())} placeholder="存储桶名称（例如 openinbox-cx）" className="font-mono text-xs" required />
+                {providerKind === 's3' && (
+                  <Input value={endpoint} onChange={(e) => setEndpoint(e.target.value)} placeholder="S3 Endpoint 地址（例如 https://s3.us-east-005.backblazeb2.com）" className="font-mono text-xs" required />
+                )}
+                {providerKind !== 'r2' && (
+                  <Input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="区域 Region（默认：auto）" className="font-mono text-xs" />
+                )}
+                <Input value={keyId} onChange={(e) => setKeyId(e.target.value)} placeholder="Access Key ID" className="font-mono text-xs" required />
+                <Input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Secret Access Key" required />
+                <div>
+                  <Button type="submit" variant="primary" loading={busy === 'connect'}>
+                    检测并开启
+                  </Button>
+                </div>
+              </form>
+            </div>
+            <p className="text-xs text-faint text-pretty">凭据将加密存储，并在启用前执行实时写入、读取与删除自检。纯文本模式下已接收的历史邮件仍保持纯文本。</p>
           </div>
         )}
       </Card>
     </section>
-  );
-}
-
-function SetupStep({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold', done ? 'bg-success-soft text-success' : 'bg-primary text-primary-fg')}>{done ? <Check className="h-3.5 w-3.5" /> : n}</span>
-      <div className="min-w-0 flex-1 pt-0.5">
-        <div className={cn('text-[13px]', done ? 'text-muted' : 'font-semibold')}>{title}</div>
-        <div className="mt-0.5 text-[12.5px] text-muted text-pretty">{children}</div>
-      </div>
-    </li>
   );
 }

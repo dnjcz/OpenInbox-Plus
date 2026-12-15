@@ -19,7 +19,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
         tabIndex={-1}
         onClick={() => setShow((s) => !s)}
         className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-faint hover:text-fg"
-        aria-label={show ? 'Hide' : 'Show'}
+        aria-label={show ? '隐藏密码' : '显示密码'}
       >
         {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </button>
@@ -93,7 +93,7 @@ export function AddressInput({
       <select
         value={domainId ?? ''}
         onChange={(e) => onDomain(Number(e.target.value))}
-        aria-label="Domain"
+        aria-label="域名"
         className="select-chevron max-w-[55%] border-l border-border bg-surface-2 pr-8 pl-2.5 text-muted outline-none"
       >
         {domains.map((d) => (

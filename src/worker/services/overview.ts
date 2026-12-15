@@ -19,8 +19,8 @@ export async function overview(env: Env, settings: AppSettings) {
     ),
     first<{ users: number; mailboxes: number; aliases: number; domains: number; providers: number; members: number; messages: number }>(
       db,
-      `SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM mailboxes) AS mailboxes,
-              (SELECT COUNT(*) FROM addresses WHERE is_primary = 0) AS aliases, (SELECT COUNT(*) FROM domains) AS domains,
+      `SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM mailboxes WHERE is_external = 0) AS mailboxes,
+              (SELECT COUNT(*) FROM addresses a JOIN mailboxes m ON m.id = a.mailbox_id WHERE a.is_primary = 0 AND m.is_external = 0) AS aliases, (SELECT COUNT(*) FROM domains WHERE id != 0) AS domains,
               (SELECT COUNT(*) FROM providers) AS providers, (SELECT COUNT(*) FROM users WHERE role = 'member') AS members,
               (SELECT value FROM counters WHERE key = 'messages') AS messages`,
     ),
@@ -31,7 +31,7 @@ export async function overview(env: Env, settings: AppSettings) {
     ),
     all<{ id: number; name: string; status: string; health: string; app_hostname: string | null; catch_all_mailbox_id: number | null }>(
       db,
-      'SELECT id, name, status, health, app_hostname, catch_all_mailbox_id FROM domains ORDER BY name',
+      'SELECT id, name, status, health, app_hostname, catch_all_mailbox_id FROM domains WHERE id != 0 ORDER BY name',
     ),
     all<{ id: number; type: ProviderType; name: string; status: string; daily_limit: number | null; monthly_limit: number | null; is_default: number; last_error: string | null }>(
       db,
@@ -61,12 +61,12 @@ export async function overview(env: Env, settings: AppSettings) {
 
   const hasProvider = providers.length > 0;
   const checklist = [
-    { id: 'domain', label: 'Receive mail on your domain', done: domains.some((d) => d.status === 'active'), href: '/admin/domains' },
-    { id: 'provider', label: 'Connect a sending provider', done: hasProvider, href: '/admin/integrations' },
-    { id: 'sending', label: 'Verify your domain for sending', done: domains.some((d) => verifiedIds.has(d.id)) || providers.some((p) => !PROVIDER_INFO[p.type].hasDomainApi), href: '/admin/domains' },
-    { id: 'users', label: 'Add your team or more inboxes', done: (counts?.mailboxes ?? 0) > 1 || (counts?.users ?? 0) > 1, href: '/admin/users', optional: true },
-    { id: 'attachments', label: 'Enable attachments (R2)', done: settings.storageMode === 'r2', href: '/admin/integrations#storage', optional: true },
-    { id: 'appdomain', label: 'Open the app on mail.yourdomain', done: domains.some((d) => !!d.app_hostname), href: '/admin/domains', optional: true },
+    { id: 'domain', label: '在你的域名上接收邮件', done: domains.some((d) => d.status === 'active'), href: '/admin/domains' },
+    { id: 'provider', label: '连接发信服务', done: hasProvider, href: '/admin/integrations' },
+    { id: 'sending', label: '验证域名的发信资格', done: domains.some((d) => verifiedIds.has(d.id)) || providers.some((p) => !PROVIDER_INFO[p.type].hasDomainApi), href: '/admin/domains' },
+    { id: 'users', label: '添加团队成员或更多邮箱', done: (counts?.mailboxes ?? 0) > 1 || (counts?.users ?? 0) > 1, href: '/admin/users', optional: true },
+    { id: 'attachments', label: '开启附件存储', done: settings.storageMode === 'r2', href: '/admin/integrations#storage', optional: true },
+    { id: 'appdomain', label: '为面板绑定 mail.你的域名 访问地址', done: domains.some((d) => !!d.app_hostname), href: '/admin/domains', optional: true },
   ];
 
   return {

@@ -71,7 +71,7 @@ const sep = <span className="mx-1.5 h-[18px] w-px shrink-0 bg-border" />;
 const mobileIcon = 'h-11 w-11 [&>svg]:h-[19px] [&>svg]:w-[19px]';
 
 function timeHint(at: number): string {
-  return new Date(at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  return new Date(at).toLocaleString('zh-CN', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
 function useMembers(mailboxId: number, enabled: boolean) {
@@ -141,7 +141,7 @@ export function ThreadView({
       html: withSignature(body, mailbox.signature),
       replyToMessageId: kind === 'forward' ? null : m.id,
       attachments: kind === 'forward' ? m.attachments.filter((a) => a.stored && !a.inline).map((a) => ({ key: `att-${a.id}`, attachmentId: a.id, filename: a.filename, size: a.size })) : [],
-      title: kind === 'forward' ? 'Forward' : kind === 'replyAll' ? 'Reply all' : 'Reply',
+      title: kind === 'forward' ? '转发' : kind === 'replyAll' ? '全部回复' : '回复',
     });
     setTimeout(() => document.getElementById('oi-reply')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
@@ -155,14 +155,14 @@ export function ThreadView({
   }, [replyRequest?.nonce]);
 
   if (isLoading) return <PageSpinner />;
-  if (error || !data) return <div className="p-8 text-center text-sm text-muted">{error ? errorText(error) : 'Conversation not found.'}</div>;
+  if (error || !data) return <div className="p-8 text-center text-sm text-muted">{error ? errorText(error) : '未找到该会话。'}</div>;
 
   const t = data.thread;
   const run = (action: Action, opts: Parameters<typeof act>[2] = {}, label?: string, leave = true) => {
     act([t.id], action, opts)
       .then(() => {
         if (label)
-          toast.success(label, ['archive', 'trash', 'spam', 'snooze'].includes(action) ? { label: 'Undo', onClick: () => act([t.id], action === 'snooze' ? 'unsnooze' : 'inbox') } : undefined);
+          toast.success(label, ['archive', 'trash', 'spam', 'snooze'].includes(action) ? { label: '撤销', onClick: () => act([t.id], action === 'snooze' ? 'unsnooze' : 'inbox') } : undefined);
       })
       .catch((e) => toast.error(errorText(e)));
     if (leave) onBack();
@@ -176,15 +176,15 @@ export function ThreadView({
 
   const archiveButton = (cls?: string) =>
     inInbox ? (
-      <IconButton label="Archive" shortcut="E" onClick={() => run('archive', {}, 'Archived')} icon={<Archive />} className={cls} />
+      <IconButton label="归档" shortcut="E" onClick={() => run('archive', {}, '已归档')} icon={<Archive />} className={cls} />
     ) : (
-      <IconButton label="Move to Inbox" onClick={() => run('inbox', {}, 'Moved to Inbox')} icon={<Inbox />} className={cls} />
+      <IconButton label="移至收件箱" onClick={() => run('inbox', {}, '已移至收件箱')} icon={<Inbox />} className={cls} />
     );
   const deleteButton = (cls?: string) =>
     t.folder === 'trash' ? (
-      <IconButton label="Delete forever" onClick={() => setConfirmDelete(true)} icon={<Trash2 className="text-danger" />} className={cls} />
+      <IconButton label="永久删除" onClick={() => setConfirmDelete(true)} icon={<Trash2 className="text-danger" />} className={cls} />
     ) : (
-      <IconButton label="Delete" shortcut="#" onClick={() => run('trash', {}, 'Moved to Trash')} icon={<Trash2 />} className={cls} />
+      <IconButton label="删除" shortcut="#" onClick={() => run('trash', {}, '已移至回收站')} icon={<Trash2 />} className={cls} />
     );
   const snoozeMenu = (mobile?: boolean) => (
     <Menu
@@ -192,10 +192,10 @@ export function ThreadView({
       className="w-[250px]"
       trigger={({ onClick, open }) =>
         mobile ? (
-          <IconButton label="Snooze" onClick={onClick} icon={<AlarmClock />} className={mobileIcon} />
+          <IconButton label="稍后处理" onClick={onClick} icon={<AlarmClock />} className={mobileIcon} />
         ) : (
-          <Tooltip content="Snooze">
-            <button type="button" onClick={onClick} aria-label="Snooze" className={cn('flex h-[30px] items-center gap-[3px] rounded-[7px] px-1.5 text-muted hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
+          <Tooltip content="稍后处理">
+            <button type="button" onClick={onClick} aria-label="稍后处理" className={cn('flex h-[30px] items-center gap-[3px] rounded-[7px] px-1.5 text-muted hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
               <AlarmClock className="h-4 w-4" />
               <ChevronDown className="h-3 w-3 text-faint" />
             </button>
@@ -203,17 +203,17 @@ export function ThreadView({
         )
       }
     >
-      <MenuLabel>Snooze until</MenuLabel>
+      <MenuLabel>稍后处理至</MenuLabel>
       {snoozePresets().map((p) => (
-        <MenuItem key={p.label} onClick={() => run('snooze', { until: p.at }, `Snoozed until ${listDate(p.at)}`)} hint={timeHint(p.at)}>
+        <MenuItem key={p.label} onClick={() => run('snooze', { until: p.at }, `已设为稍后处理（${listDate(p.at)}）`)} hint={timeHint(p.at)}>
           {p.label}
         </MenuItem>
       ))}
       <MenuSeparator />
       <MenuItem icon={<CalendarClock />} onClick={() => setPickSnooze(true)}>
-        Pick date and time…
+        选择日期和时间…
       </MenuItem>
-      {t.snoozedUntil && <MenuItem onClick={() => run('unsnooze', {}, 'Unsnoozed', false)}>Unsnooze</MenuItem>}
+      {t.snoozedUntil && <MenuItem onClick={() => run('unsnooze', {}, '已取消稍后处理', false)}>取消稍后处理</MenuItem>}
     </Menu>
   );
   const labelItems = labels.map((l) => {
@@ -229,77 +229,77 @@ export function ThreadView({
     <div className="flex h-full min-h-0 flex-col">
       {/* Desktop toolbar */}
       <div className="hidden h-12 shrink-0 items-center gap-0.5 border-b border-border px-3 md:flex">
-        <IconButton label="Back" shortcut="U" onClick={onBack} icon={<ArrowLeft />} />
+        <IconButton label="返回" shortcut="U" onClick={onBack} icon={<ArrowLeft />} />
         {sep}
         {archiveButton()}
         {t.folder === 'spam' ? (
-          <IconButton label="Not spam" onClick={() => run('notspam', {}, 'Moved to Inbox')} icon={<ShieldCheck />} />
+          <IconButton label="非垃圾邮件" onClick={() => run('notspam', {}, '已移至收件箱')} icon={<ShieldCheck />} />
         ) : (
-          <IconButton label="Report spam" shortcut="!" onClick={() => run('spam', {}, 'Marked as spam')} icon={<OctagonAlert />} />
+          <IconButton label="举报垃圾邮件" shortcut="!" onClick={() => run('spam', {}, '已标为垃圾邮件')} icon={<OctagonAlert />} />
         )}
         {deleteButton()}
         {sep}
-        <IconButton label="Mark unread" shortcut="⇧U" onClick={() => run('unread', {}, undefined)} icon={<Mail />} />
+        <IconButton label="标为未读" shortcut="⇧U" onClick={() => run('unread', {}, undefined)} icon={<Mail />} />
         {snoozeMenu()}
         {labels.length > 0 && (
           <Menu
             align="start"
             trigger={({ onClick, open }) => (
-              <Tooltip content="Labels">
-                <button type="button" onClick={onClick} aria-label="Labels" className={cn('flex h-[30px] items-center gap-[3px] rounded-[7px] px-1.5 text-muted hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
+              <Tooltip content="标签">
+                <button type="button" onClick={onClick} aria-label="标签" className={cn('flex h-[30px] items-center gap-[3px] rounded-[7px] px-1.5 text-muted hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
                   <Tag className="h-4 w-4" />
                   <ChevronDown className="h-3 w-3 text-faint" />
                 </button>
               </Tooltip>
             )}
           >
-            <MenuLabel>Labels</MenuLabel>
+            <MenuLabel>标签</MenuLabel>
             {labelItems}
           </Menu>
         )}
-        {isShared && <AssignMenu assignedTo={t.assignedTo} mailboxId={t.mailboxId} onAssign={(userId) => run('assign', { userId }, userId ? 'Assigned' : 'Unassigned', false)} />}
+        {isShared && <AssignMenu assignedTo={t.assignedTo} mailboxId={t.mailboxId} onAssign={(userId) => run('assign', { userId }, userId ? '已指派' : '未指派', false)} />}
         <div className="flex-1" />
         {nav && nav.total > 1 && (
           <>
             <span className="mr-1 text-xs text-faint tabular-nums">
-              {nav.index + 1} of {nav.total}
+              {nav.index + 1} / {nav.total}
             </span>
-            <IconButton label="Previous" shortcut="K" onClick={nav.prev} disabled={!nav.prev} icon={<ChevronUp />} />
-            <IconButton label="Next" shortcut="J" onClick={nav.next} disabled={!nav.next} icon={<ChevronDown />} />
+            <IconButton label="上一封" shortcut="K" onClick={nav.prev} disabled={!nav.prev} icon={<ChevronUp />} />
+            <IconButton label="下一封" shortcut="J" onClick={nav.next} disabled={!nav.next} icon={<ChevronDown />} />
             {sep}
           </>
         )}
-        <IconButton label={t.starred ? 'Unstar' : 'Star'} shortcut="S" onClick={() => run(t.starred ? 'unstar' : 'star', {}, undefined, false)} icon={<Star className={cn(t.starred && 'fill-[oklch(0.78_0.16_78)] text-[oklch(0.78_0.16_78)]')} />} />
+        <IconButton label={t.starred ? '取消星标' : '添加星标'} shortcut="S" onClick={() => run(t.starred ? 'unstar' : 'star', {}, undefined, false)} icon={<Star className={cn(t.starred && 'fill-[oklch(0.78_0.16_78)] text-[oklch(0.78_0.16_78)]')} />} />
       </div>
 
       {/* Mobile toolbar: 44px targets, the rest in More */}
       <div className="flex shrink-0 items-center border-b border-border px-2 py-1 md:hidden">
-        <IconButton label="Back" onClick={onBack} icon={<ArrowLeft className="text-fg" />} className={mobileIcon} />
+        <IconButton label="返回" onClick={onBack} icon={<ArrowLeft className="text-fg" />} className={mobileIcon} />
         <div className="flex-1" />
         {archiveButton(mobileIcon)}
         {deleteButton(mobileIcon)}
         {snoozeMenu(true)}
-        {isShared && <AssignMenu mobile assignedTo={t.assignedTo} mailboxId={t.mailboxId} onAssign={(userId) => run('assign', { userId }, userId ? 'Assigned' : 'Unassigned', false)} />}
-        <Menu trigger={({ onClick }) => <IconButton label="More" onClick={onClick} icon={<Ellipsis />} className={mobileIcon} />}>
+        {isShared && <AssignMenu mobile assignedTo={t.assignedTo} mailboxId={t.mailboxId} onAssign={(userId) => run('assign', { userId }, userId ? '已指派' : '未指派', false)} />}
+        <Menu trigger={({ onClick }) => <IconButton label="更多" onClick={onClick} icon={<Ellipsis />} className={mobileIcon} />}>
           <MenuItem icon={<Star />} onClick={() => run(t.starred ? 'unstar' : 'star', {}, undefined, false)}>
-            {t.starred ? 'Unstar' : 'Star'}
+            {t.starred ? '取消星标' : '添加星标'}
           </MenuItem>
           <MenuItem icon={<Mail />} onClick={() => run('unread', {}, undefined)}>
-            Mark unread
+            标为未读
           </MenuItem>
           {t.folder === 'spam' ? (
-            <MenuItem icon={<ShieldCheck />} onClick={() => run('notspam', {}, 'Moved to Inbox')}>
-              Not spam
+            <MenuItem icon={<ShieldCheck />} onClick={() => run('notspam', {}, '已移至收件箱')}>
+              非垃圾邮件
             </MenuItem>
           ) : (
-            <MenuItem icon={<OctagonAlert />} onClick={() => run('spam', {}, 'Marked as spam')}>
-              Report spam
+            <MenuItem icon={<OctagonAlert />} onClick={() => run('spam', {}, '已标为垃圾邮件')}>
+              举报垃圾邮件
             </MenuItem>
           )}
           {labels.length > 0 && (
             <>
               <MenuSeparator />
-              <MenuLabel>Labels</MenuLabel>
+              <MenuLabel>标签</MenuLabel>
               {labelItems}
             </>
           )}
@@ -309,7 +309,7 @@ export function ThreadView({
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[860px] flex-col gap-3 px-3.5 pt-[18px] pb-10 md:px-9 md:pt-7">
           <div className="px-1 pb-2 md:px-0.5">
-            <h1 className="text-xl leading-[1.3] font-semibold tracking-[-0.02em] break-words text-pretty md:text-[22px]">{t.subject || '(no subject)'}</h1>
+            <h1 className="text-xl leading-[1.3] font-semibold tracking-[-0.02em] break-words text-pretty md:text-[22px]">{t.subject || '（无主题）'}</h1>
             {(t.labels.length > 0 || t.folder === 'spam' || t.snoozedUntil || (mailbox && mailboxes.length > 1)) && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {t.labels.map((id) => {
@@ -323,12 +323,12 @@ export function ThreadView({
                 })}
                 {t.folder === 'spam' && (
                   <Badge tone="warning">
-                    <OctagonAlert /> Spam
+                    <OctagonAlert /> 垃圾邮件
                   </Badge>
                 )}
                 {t.snoozedUntil && (
                   <Badge tone="primary">
-                    <Clock /> Snoozed until {listDate(t.snoozedUntil)} {new Date(t.snoozedUntil).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                    <Clock /> 稍后处理至 {listDate(t.snoozedUntil)} {new Date(t.snoozedUntil).toLocaleTimeString('zh-CN', { hour: 'numeric', minute: '2-digit' })}
                   </Badge>
                 )}
                 {mailbox && mailboxes.length > 1 && (
@@ -382,15 +382,15 @@ export function ThreadView({
                   html: d.html ?? `<p>${d.text}</p>`,
                   replyToMessageId: null,
                   attachments: d.attachments.map((a) => ({ key: `a-${a.id}`, attachmentId: a.id, filename: a.filename, size: a.size })),
-                  title: 'Draft',
+                  title: '草稿',
                 })
               }
               className="flex h-[42px] w-full items-center gap-2.5 rounded-[10px] border border-dashed border-[color-mix(in_oklch,var(--danger)_45%,transparent)] bg-[color-mix(in_oklch,var(--danger-soft)_60%,transparent)] px-4 text-left text-[13px] transition-colors hover:bg-danger-soft"
             >
               <Pencil className="h-3.5 w-3.5 text-danger" />
-              <span className="font-semibold text-danger">Draft</span>
+              <span className="font-semibold text-danger">草稿</span>
               <span className="text-faint">·</span>
-              <span className="min-w-0 flex-1 truncate text-muted">{d.snippet || 'Empty draft'}</span>
+              <span className="min-w-0 flex-1 truncate text-muted">{d.snippet || '空白草稿'}</span>
               <span className="text-xs text-faint">{timeAgo(d.sentAt)}</span>
             </button>
           ))}
@@ -406,9 +406,9 @@ export function ThreadView({
                 <div className="hidden gap-2 pt-1 md:flex">
                   {(
                     [
-                      ['reply', 'Reply', <Reply />, 'R'],
-                      ['replyAll', 'Reply all', <ReplyAll />, 'A'],
-                      ['forward', 'Forward', <Forward />, 'F'],
+                      ['reply', '回复', <Reply />, 'R'],
+                      ['replyAll', '全部回复', <ReplyAll />, 'A'],
+                      ['forward', '转发', <Forward />, 'F'],
                     ] as [ReplyKind, string, ReactNode, string][]
                   ).map(([kind, label, icon, key]) => (
                     <Button key={kind} icon={icon} onClick={() => startReply(last, kind)} className="px-3 [&>svg]:h-[15px] [&>svg]:w-[15px] [&>svg]:text-muted">
@@ -429,13 +429,13 @@ export function ThreadView({
       {!compose && data.canSend && last && (
         <div className="grid shrink-0 grid-cols-3 gap-2 border-t border-border bg-surface px-3.5 pt-2.5 pb-[max(env(safe-area-inset-bottom),10px)] md:hidden">
           <Button variant="primary" size="lg" className="justify-center" icon={<Reply className="h-4 w-4" />} onClick={() => startReply(last, 'reply')}>
-            Reply
+            回复
           </Button>
           <Button size="lg" className="justify-center bg-surface-2" icon={<ReplyAll className="h-4 w-4" />} onClick={() => startReply(last, 'replyAll')}>
-            All
+            全部回复
           </Button>
           <Button size="lg" className="justify-center bg-surface-2" icon={<Forward className="h-4 w-4" />} onClick={() => startReply(last, 'forward')}>
-            Forward
+            转发
           </Button>
         </div>
       )}
@@ -443,13 +443,13 @@ export function ThreadView({
       <PickTimeDialog
         open={pickSnooze}
         onClose={() => setPickSnooze(false)}
-        title="Snooze until"
-        description="The conversation leaves the inbox and comes back at this time."
-        confirmLabel="Snooze"
-        onPick={(at) => run('snooze', { until: at }, `Snoozed until ${listDate(at)}`)}
+        title="稍后处理至"
+        description="该会话将暂时离开收件箱，并在指定时间重新回到收件箱。"
+        confirmLabel="稍后处理"
+        onPick={(at) => run('snooze', { until: at }, `已设为稍后处理（${listDate(at)}）`)}
       />
-      <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} icon={<Trash2 />} danger title="Delete this conversation forever?" confirmLabel="Delete forever" onConfirm={() => run('delete', {}, 'Deleted forever')}>
-        Every message in it is removed. This can't be undone.
+      <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} icon={<Trash2 />} danger title="确定永久删除此会话？" confirmLabel="永久删除" onConfirm={() => run('delete', {}, '已永久删除')}>
+        会话中的所有邮件都将被彻底移除，此操作无法撤销。
       </ConfirmDialog>
     </div>
   );
@@ -460,7 +460,7 @@ function AssignMenu({ assignedTo, mailboxId, onAssign, mobile }: { assignedTo: n
   const user = useUser();
   // Names are needed to label someone else's assignment, or once the menu opens.
   const members = useMembers(mailboxId, wanted || (!!assignedTo && assignedTo !== user?.id));
-  const assignee = assignedTo === user?.id ? 'Me' : members.data?.find((m) => m.userId === assignedTo)?.name?.split(' ')[0];
+  const assignee = assignedTo === user?.id ? '我' : members.data?.find((m) => m.userId === assignedTo)?.name?.split(' ')[0];
   return (
     <Menu
       align={mobile ? 'end' : 'start'}
@@ -469,18 +469,18 @@ function AssignMenu({ assignedTo, mailboxId, onAssign, mobile }: { assignedTo: n
           onClick();
           setWanted(true);
         };
-        if (mobile) return <IconButton label="Assign" onClick={click} icon={<UserCheck className={cn(assignedTo && 'text-primary-text')} />} className={mobileIcon} />;
+        if (mobile) return <IconButton label="指派给" onClick={click} icon={<UserCheck className={cn(assignedTo && 'text-primary-text')} />} className={mobileIcon} />;
         return assignedTo ? (
-          <Tooltip content="Assign">
+          <Tooltip content="指派给">
             <button type="button" onClick={click} className="ml-0.5 flex h-[30px] items-center gap-1.5 rounded-[7px] bg-primary-soft pr-2 pl-1.5 text-[12.5px] font-medium text-primary-text">
               <UserCheck className="h-[15px] w-[15px]" />
-              {assignee ?? 'Assigned'}
+              {assignee ?? '已指派'}
               <ChevronDown className="h-3 w-3 opacity-70" />
             </button>
           </Tooltip>
         ) : (
-          <Tooltip content="Assign">
-            <button type="button" onClick={click} aria-label="Assign" className={cn('flex h-[30px] items-center gap-[3px] rounded-[7px] px-1.5 text-muted hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
+          <Tooltip content="指派给">
+            <button type="button" onClick={click} aria-label="指派给" className={cn('flex h-[30px] items-center gap-[3px] rounded-[7px] px-1.5 text-muted hover:bg-surface-2 hover:text-fg', open && 'bg-surface-2 text-fg')}>
               <UserRound className="h-4 w-4" />
               <ChevronDown className="h-3 w-3 text-faint" />
             </button>
@@ -488,10 +488,10 @@ function AssignMenu({ assignedTo, mailboxId, onAssign, mobile }: { assignedTo: n
         );
       }}
     >
-      <MenuLabel>Assign to</MenuLabel>
+      <MenuLabel>指派给</MenuLabel>
       {user && (
         <MenuItem onClick={() => onAssign(user.id)} checked={assignedTo === user.id}>
-          Me
+          我
         </MenuItem>
       )}
       {(members.data ?? [])
@@ -504,7 +504,7 @@ function AssignMenu({ assignedTo, mailboxId, onAssign, mobile }: { assignedTo: n
       {assignedTo && (
         <>
           <MenuSeparator />
-          <MenuItem onClick={() => onAssign(null)}>Unassign</MenuItem>
+          <MenuItem onClick={() => onAssign(null)}>未指派</MenuItem>
         </>
       )}
     </Menu>
@@ -533,8 +533,8 @@ function Notes({ threadId, notes, currentUserId }: { threadId: number; notes: Th
     <div className="rounded-xl border border-[color-mix(in_oklch,var(--warning)_28%,transparent)] bg-warning-soft px-4 py-3.5">
       <div className="flex items-center gap-2 text-[13px]">
         <StickyNote className="h-[15px] w-[15px] text-warning" />
-        <span className="font-semibold">Internal notes</span>
-        <span className="text-muted">· only your team sees these</span>
+        <span className="font-semibold">内部备注</span>
+        <span className="text-muted">· 仅团队成员可见</span>
         <Lock className="ml-auto h-[13px] w-[13px] text-warning" />
       </div>
       {notes.length > 0 && (
@@ -546,12 +546,12 @@ function Notes({ threadId, notes, currentUserId }: { threadId: number; notes: Th
                 <div className="flex items-baseline gap-2 text-[12.5px]">
                   <span className="font-semibold">
                     {n.name}
-                    {n.userId === currentUserId && <span className="font-normal text-muted"> (you)</span>}
+                    {n.userId === currentUserId && <span className="font-normal text-muted">（我）</span>}
                   </span>
                   <span className="text-faint">{timeAgo(n.createdAt)}</span>
                   {n.userId === currentUserId && (
                     <button type="button" className="ml-auto text-xs text-muted hover:text-danger" onClick={() => del(`/notes/${n.id}`).then(() => qc.invalidateQueries({ queryKey: ['thread', threadId] }))}>
-                      Delete
+                      删除
                     </button>
                   )}
                 </div>
@@ -568,12 +568,12 @@ function Notes({ threadId, notes, currentUserId }: { threadId: number; notes: Th
           onKeyDown={(e) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') add();
           }}
-          placeholder="Add a note for your team…"
+          placeholder="添加团队内部备注…"
           className="min-h-[38px] border-[color-mix(in_oklch,var(--warning)_22%,var(--border))] py-2"
           rows={1}
         />
         <Button onClick={add} loading={busy} disabled={!text.trim()} className="h-[38px]">
-          Add
+          添加
         </Button>
       </div>
     </div>
@@ -600,7 +600,7 @@ function AuthBadge({ m }: { m: Message }) {
           {rows.map(([k, v]) => (
             <div key={k} className="flex justify-between">
               <span>{k}</span>
-              <span className={cn('font-semibold', v && v !== 'pass' && v !== 'none' && 'text-[oklch(0.8_0.15_60)]')}>{v ?? 'n/a'}</span>
+              <span className={cn('font-semibold', v && v !== 'pass' && v !== 'none' && 'text-[oklch(0.8_0.15_60)]')}>{v ?? '无'}</span>
             </div>
           ))}
         </div>
@@ -608,7 +608,7 @@ function AuthBadge({ m }: { m: Message }) {
     >
       <span tabIndex={0} className={cn('inline-flex h-5 items-center gap-1 rounded-full pr-[7px] pl-[5px] text-[11.5px] font-medium', ok ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning')}>
         {ok ? <ShieldCheck className="h-3 w-3" /> : <TriangleAlert className="h-3 w-3" />}
-        {ok ? 'Verified sender' : 'Unverified sender'}
+        {ok ? '已验证发件人' : '未验证发件人'}
       </span>
     </Tooltip>
   );
@@ -629,16 +629,16 @@ function fileKind(a: Attachment): { Icon: typeof File; cls: string; label: strin
 
 function AttachmentChip({ a }: { a: Attachment }) {
   const { Icon, cls, label } = fileKind(a);
-  const name = a.filename || 'attachment';
+  const name = a.filename || '未命名附件';
   if (!a.stored)
     return (
-      <span className="flex h-[46px] max-w-full items-center gap-2.5 rounded-[10px] border border-dashed border-border-strong pr-3.5 pl-1.5 text-muted max-md:w-full" title="Not stored: attachments are off (text-only mode)">
+      <span className="flex h-[46px] max-w-full items-center gap-2.5 rounded-[10px] border border-dashed border-border-strong pr-3.5 pl-1.5 text-muted max-md:w-full" title="未存储：附件存储已关闭（纯文本模式）">
         <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px] bg-surface-2 text-faint">
           <Icon className="h-4 w-4" />
         </span>
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="truncate text-[13px] font-medium">{name}</span>
-          <span className="text-[11.5px] text-faint">{bytes(a.size)} · not stored</span>
+          <span className="text-[11.5px] text-faint">{bytes(a.size)} · 未存储</span>
         </span>
       </span>
     );
@@ -646,7 +646,7 @@ function AttachmentChip({ a }: { a: Attachment }) {
     <a
       href={`/api/attachments/${a.id}`}
       className="group flex h-[46px] max-w-full items-center gap-2.5 rounded-[10px] border border-border bg-surface pr-3.5 pl-1.5 transition-shadow hover:border-primary hover:ring-3 hover:ring-primary-soft max-md:w-full md:max-w-72"
-      title={`Download ${name}`}
+      title={`下载 ${name}`}
     >
       <span className={cn('grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[7px]', cls)}>
         <Icon className="h-4 w-4" />
@@ -696,15 +696,16 @@ function MessageItem({
   }, [expanded, m.htmlDeferred, m.id, html]);
 
   const files = m.attachments.filter((a) => !a.inline || !a.contentId || !html?.includes(`cid:${a.contentId}`));
-  const recipients = [...m.to, ...m.cc].map((a) => (own.has(a.address.toLowerCase()) ? 'me' : displayName(a).split(' ')[0])).join(', ');
+  const recipients = [...m.to, ...m.cc].map((a) => (own.has(a.address.toLowerCase()) ? '我' : displayName(a).split(' ')[0])).join('、');
   const delivered = m.direction === 'out' && m.status === 'delivered';
+  const statusLabels: Record<string, string> = { sent: '已发送', delivered: '已送达', queued: '队列中', sending: '发送中', scheduled: '定时发送', failed: '发送失败', bounced: '已退信', complained: '被投诉' };
   const section = 'group/msg border-b border-border last:border-b-0';
 
   if (!expanded) {
     return (
       <button type="button" onClick={onToggle} className={cn(section, 'flex h-[52px] w-full items-center gap-3 px-4 text-left transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-surface-2 md:px-5')}>
         <Avatar name={m.from.name} address={m.from.address} logo={m.fromLogo} size={28} />
-        <span className={cn('w-[110px] shrink-0 truncate text-[13px] md:w-[130px]', !m.isRead ? 'font-semibold' : 'font-medium')}>{isMe ? 'me' : displayName(m.from)}</span>
+        <span className={cn('w-[110px] shrink-0 truncate text-[13px] md:w-[130px]', !m.isRead ? 'font-semibold' : 'font-medium')}>{isMe ? '我' : displayName(m.from)}</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-faint">{m.snippet}</span>
         {m.attachments.some((a) => !a.inline) && <PaperclipIcon className="h-[13px] w-[13px] shrink-0 text-faint" />}
         <span className="flex shrink-0 items-center gap-1 text-xs text-faint tabular-nums">
@@ -719,8 +720,8 @@ function MessageItem({
     try {
       const r = await post<{ ok: boolean; method: string; url?: string | null }>(`/messages/${m.id}/unsubscribe`);
       if (r.method === 'link' && r.url) window.open(r.url, '_blank', 'noopener,noreferrer');
-      else if (r.ok) toast.success('Unsubscribe request sent');
-      else toast.error('The sender did not accept the request.');
+      else if (r.ok) toast.success('已发送退订请求');
+      else toast.error('发件人未接受退订请求。');
     } catch (e) {
       toast.error(errorText(e));
     }
@@ -735,7 +736,7 @@ function MessageItem({
       {m.status === 'failed' && (
         <div className={cn(banner, 'border-danger/20 bg-danger-soft text-danger')}>
           <CircleX className="h-[15px] w-[15px]" />
-          <span className="flex-1 font-medium">Not sent: {m.error}</span>
+          <span className="flex-1 font-medium">发送失败：{m.error}</span>
           <Button
             size="xs"
             className="border-danger/30 text-fg"
@@ -743,36 +744,36 @@ function MessageItem({
             onClick={() =>
               post<{ status: string; error?: string }>(`/messages/${m.id}/retry`).then((r) => {
                 onChanged();
-                if (r.status === 'sent') toast.success('Message sent');
-                else toast.error(r.error ?? 'Still failing');
+                if (r.status === 'sent') toast.success('邮件已发送');
+                else toast.error(r.error ?? '发送仍然失败');
               })
             }
           >
-            Retry
+            重试
           </Button>
         </div>
       )}
       {m.status === 'scheduled' && m.sendAt && (
         <div className={cn(banner, 'border-primary/25 bg-primary-soft text-primary-text')}>
           <CalendarClock className="h-[15px] w-[15px]" />
-          <span className="flex-1 font-medium">Scheduled for {fullDate(m.sendAt)}</span>
+          <span className="flex-1 font-medium">已定时于 {fullDate(m.sendAt)} 发送</span>
           <Button
             size="xs"
             onClick={() =>
               post(`/messages/${m.id}/cancel-schedule`).then(() => {
                 onChanged();
-                toast.success('Moved back to drafts');
+                toast.success('已移回草稿箱');
               })
             }
           >
-            Cancel
+            取消定时
           </Button>
         </div>
       )}
       {m.spamReason && (
         <div className={cn(banner, 'border-warning/20 bg-warning-soft text-warning')}>
           <TriangleAlert className="h-[15px] w-[15px]" />
-          <span className="font-medium">{m.spamReason}. Be careful with links and attachments.</span>
+          <span className="font-medium">{m.spamReason}。请谨慎点击邮件中的链接和附件。</span>
         </div>
       )}
       <header className="flex items-start gap-3 px-4 pt-4 pb-1.5 md:px-5 md:pt-[18px]">
@@ -793,58 +794,58 @@ function MessageItem({
             }}
             className={cn('mt-px flex max-w-full items-center gap-[3px] text-[12.5px] hover:text-fg', details ? 'text-fg' : 'text-muted')}
           >
-            <span className="truncate">to {recipients || 'undisclosed recipients'}</span>
+            <span className="truncate">发送至 {recipients || '未公开收件人'}</span>
             {details ? <ChevronUp className="h-3 w-3 shrink-0 text-faint" /> : <ChevronDown className="h-3 w-3 shrink-0 text-faint" />}
           </button>
         </div>
         <div className="flex h-7 shrink-0 items-center gap-0.5">
           {m.status === 'scheduled' ? (
-            <span className="mr-1.5 text-[12.5px] text-muted">Not sent yet</span>
+            <span className="mr-1.5 text-[12.5px] text-muted">尚未发送</span>
           ) : (
             <span className="mr-1.5 text-[12.5px] text-muted tabular-nums" title={fullDate(m.sentAt)}>
               {listDate(m.sentAt)}
-              {recent && <span className="text-faint max-lg:hidden"> ({timeAgo(m.sentAt)})</span>}
+              {recent && <span className="text-faint max-lg:hidden">（{timeAgo(m.sentAt)}）</span>}
             </span>
           )}
           {delivered && (
-            <span title="Delivered" className="mr-1">
+            <span title="已送达" className="mr-1">
               <CheckCheck className="h-3.5 w-3.5 text-success" />
             </span>
           )}
           {m.direction === 'out' && (m.status === 'bounced' || m.status === 'complained') && (
             <Badge tone="danger" pill className="mr-1 capitalize">
-              {m.status}
+              {statusLabels[m.status] ?? m.status}
             </Badge>
           )}
-          {canSend && <IconButton label="Reply" shortcut="R" onClick={() => onReply('reply')} icon={<Reply />} className="h-7 w-7 max-md:hidden [&>svg]:h-[15px] [&>svg]:w-[15px]" />}
-          <Menu className="w-[230px]" trigger={({ onClick }) => <IconButton label="More" onClick={onClick} icon={<Ellipsis />} className="h-7 w-7 [&>svg]:h-[15px] [&>svg]:w-[15px]" />}>
+          {canSend && <IconButton label="回复" shortcut="R" onClick={() => onReply('reply')} icon={<Reply />} className="h-7 w-7 max-md:hidden [&>svg]:h-[15px] [&>svg]:w-[15px]" />}
+          <Menu className="w-[230px]" trigger={({ onClick }) => <IconButton label="更多" onClick={onClick} icon={<Ellipsis />} className="h-7 w-7 [&>svg]:h-[15px] [&>svg]:w-[15px]" />}>
             {canSend && (
               <>
                 <MenuItem icon={<Reply />} onClick={() => onReply('reply')} hint="R">
-                  Reply
+                  回复
                 </MenuItem>
                 <MenuItem icon={<ReplyAll />} onClick={() => onReply('replyAll')} hint="A">
-                  Reply all
+                  全部回复
                 </MenuItem>
                 <MenuItem icon={<Forward />} onClick={() => onReply('forward')} hint="F">
-                  Forward
+                  转发
                 </MenuItem>
                 <MenuSeparator />
               </>
             )}
             <MenuItem icon={<Download />} onClick={() => window.open(`/api/messages/${m.id}/raw`, '_blank')}>
-              Download .eml {m.rawAvailable ? '' : '(rebuilt)'}
+              下载 .eml {m.rawAvailable ? '' : '（重构）'}
             </MenuItem>
             {m.listUnsubscribe && canSend && (
               <MenuItem icon={<MailOpen />} onClick={unsubscribe}>
-                Unsubscribe
+                退订
               </MenuItem>
             )}
             {m.direction === 'in' && (
               <>
                 <MenuSeparator />
                 <MenuItem icon={<Ban />} danger onClick={() => setConfirmBlock(true)}>
-                  Block sender
+                  拉黑发件人
                 </MenuItem>
               </>
             )}
@@ -853,48 +854,48 @@ function MessageItem({
       </header>
       {details && (
         <dl className="mx-4 mb-[18px] grid max-w-[460px] grid-cols-[84px_1fr] gap-x-2 gap-y-1.5 rounded-lg bg-surface-2 px-3.5 py-3 text-[12.5px] md:mr-5 md:ml-[68px]">
-          <dt className="text-faint">From</dt>
+          <dt className="text-faint">发件人</dt>
           <dd className="break-all">{formatAddress(m.from)}</dd>
           {m.replyTo && (
             <>
-              <dt className="text-faint">Reply-to</dt>
+              <dt className="text-faint">回复地址</dt>
               <dd className="break-all">{formatAddress(m.replyTo)}</dd>
             </>
           )}
-          <dt className="text-faint">To</dt>
+          <dt className="text-faint">收件人</dt>
           <dd className="break-all">{m.to.map(formatAddress).join(', ') || '–'}</dd>
           {m.cc.length > 0 && (
             <>
-              <dt className="text-faint">Cc</dt>
+              <dt className="text-faint">抄送</dt>
               <dd className="break-all">{m.cc.map(formatAddress).join(', ')}</dd>
             </>
           )}
           {m.bcc.length > 0 && (
             <>
-              <dt className="text-faint">Bcc</dt>
+              <dt className="text-faint">密送</dt>
               <dd className="break-all">{m.bcc.map(formatAddress).join(', ')}</dd>
             </>
           )}
-          <dt className="text-faint">Date</dt>
+          <dt className="text-faint">日期</dt>
           <dd>{fullDate(m.sentAt)}</dd>
           {m.deliveredTo && (
             <>
-              <dt className="text-faint">Delivered</dt>
+              <dt className="text-faint">投递至</dt>
               <dd className="break-all">{m.deliveredTo}</dd>
             </>
           )}
           {m.direction === 'in' && (
             <>
-              <dt className="text-faint">Security</dt>
+              <dt className="text-faint">安全验证</dt>
               <dd className={authOk(m) ? 'text-success' : 'text-warning'}>
-                SPF {m.auth.spf ?? 'n/a'} · DKIM {m.auth.dkim ?? 'n/a'} · DMARC {m.auth.dmarc ?? 'n/a'}
+                SPF {m.auth.spf ?? '无'} · DKIM {m.auth.dkim ?? '无'} · DMARC {m.auth.dmarc ?? '无'}
               </dd>
             </>
           )}
           {m.direction === 'out' && (
             <>
-              <dt className="text-faint">Status</dt>
-              <dd className="capitalize">{m.status}</dd>
+              <dt className="text-faint">状态</dt>
+              <dd className="capitalize">{statusLabels[m.status] ?? m.status}</dd>
             </>
           )}
         </dl>
@@ -903,7 +904,7 @@ function MessageItem({
         {m.truncated && (
           <div className="mb-3 flex items-start gap-2.5 rounded-lg bg-surface-2 px-3 py-2.5 text-[12.5px] text-muted">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            This message was too large to store in full. {m.rawAvailable ? 'Download the .eml from the menu to see all of it.' : ''}
+            此邮件体积过大，未能完整存储正文。{m.rawAvailable ? '您可通过菜单中的“下载 .eml”查看完整内容。' : ''}
           </div>
         )}
         {html ? (
@@ -930,7 +931,7 @@ function MessageItem({
                   type="button"
                   onClick={() => setShowQuoted((s) => !s)}
                   className="mt-3 h-4 rounded-full border border-border bg-surface-2 px-2 text-[11px] leading-3 tracking-[1px] text-muted hover:text-fg"
-                  aria-label={showQuoted ? 'Hide quoted text' : 'Show quoted text'}
+                  aria-label={showQuoted ? '隐藏引用内容' : '显示引用内容'}
                 >
                   •••
                 </button>
@@ -952,16 +953,16 @@ function MessageItem({
         onClose={() => setConfirmBlock(false)}
         icon={<Ban />}
         danger
-        title={`Block ${m.from.address}?`}
-        confirmLabel="Block sender"
+        title={`拉黑 ${m.from.address}？`}
+        confirmLabel="拉黑发件人"
         onConfirm={() => {
           setConfirmBlock(false);
           post('/blocked', { pattern: m.from.address, mailboxId })
-            .then(() => toast.success(`Blocked ${m.from.address}`))
+            .then(() => toast.success(`已拉黑 ${m.from.address}`))
             .catch((e) => toast.error(errorText(e)));
         }}
       >
-        Future mail from them is rejected.
+        今后来自该发件人的邮件将被直接拒收。
       </ConfirmDialog>
     </article>
   );

@@ -22,6 +22,7 @@ export interface SessionUser {
   role: Role;
   mustChangePassword: boolean;
   totpEnabled: boolean;
+  allowProtocols: boolean;
   preferences: Record<string, unknown>;
 }
 
@@ -35,7 +36,8 @@ export interface Mailbox {
   id: number;
   address: string;
   displayName: string;
-  kind: 'personal' | 'shared';
+  kind: 'personal' | 'shared' | 'mcp';
+  isExternal?: boolean;
   canSend: boolean;
   signature: string;
   state: number;
@@ -191,6 +193,7 @@ export interface UserSummary {
   status: 'active' | 'disabled';
   totpEnabled: boolean;
   mustChangePassword: boolean;
+  allowProtocols: boolean;
   createdAt: number;
   lastLoginAt: number | null;
   mailboxes: { id: number; address: string; canSend: boolean }[];
@@ -200,13 +203,55 @@ export interface MailboxAdmin {
   id: number;
   address: string;
   displayName: string;
-  kind: 'personal' | 'shared';
+  kind: 'personal' | 'shared' | 'mcp';
   domainId: number;
   aliases: { id: number; address: string }[];
   members: { userId: number; name: string; email: string; canSend: boolean }[];
   threads: number;
   unread: number;
   isCatchAll: boolean;
+  createdAt: number;
+}
+
+export interface McpPromptInfo {
+  address: string;
+  mcpUrl: string;
+  guideUrl: string;
+  sha256: string;
+  tokenPrefix: string;
+  prompt: string;
+}
+
+export interface ProtocolPasswordItem {
+  id: number;
+  name: string;
+  passwordPrefix: string;
+  createdAt: number;
+  updatedAt: number;
+  lastUsedAt: number | null;
+  lastProtocol: string | null;
+}
+
+export interface ExternalAccountItem {
+  id: number;
+  mailboxId: number;
+  email: string;
+  displayName: string;
+  inProtocol: 'imap' | 'pop3';
+  inHost: string;
+  inPort: number;
+  inSecurity: 'tls' | 'starttls' | 'none';
+  inUsername: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecurity: 'tls' | 'starttls' | 'none';
+  smtpUsername: string;
+  syncChannel: 'auto' | 'flys2' | 'worker';
+  activeChannel: 'flys2' | 'worker';
+  syncEnabled: boolean;
+  syncStatus: 'idle' | 'syncing' | 'ok' | 'error';
+  lastSyncAt: number | null;
+  lastError: string | null;
   createdAt: number;
 }
 

@@ -10,6 +10,7 @@ import type { Address } from '../mail/address';
 import { THREAD_FOLDERS, type Folder } from '../../shared/constants';
 import { ftsExpression, hasTextQuery, parseSearch } from '../../shared/search';
 import { bumpState } from './mailboxes';
+import { enqueueExternalOpsForThreads } from './external-accounts';
 
 export interface ThreadRow {
   id: number;
@@ -158,16 +159,14 @@ export async function countView(db: D1Database, p: ListParams, cap = 10_000): Pr
     throw badRequest('This view cannot be counted.');
   } else {
     const { where } = p.view === 'assigned' ? { where: "assigned_to = ? AND folder != 'trash'" } : viewSql(p.view);
-    const parts: string[] = [];
-    const params: (number | string)[] = [];
-    for (const m of p.mailboxIds) {
-      parts.push(`SELECT COUNT(*) AS n FROM (SELECT 1 FROM threads WHERE mailbox_id = ? AND ${where} LIMIT ?)`);
-      params.push(m);
-      if (p.view === 'assigned') params.push(p.userId ?? 0);
-      params.push(cap + 1);
-    }
-    const rows = await all<{ n: number }>(db, parts.join(' UNION ALL '), ...params);
-    count = rows.reduce((s, r) => s + r.n, 0);
+    const r = await first<{ n: number }>(
+      db,
+      `SELECT COUNT(*) AS n FROM (SELECT 1 FROM threads WHERE mailbox_id IN (${placeholders(p.mailboxIds.length)}) AND ${where} LIMIT ?)`,
+      ...p.mailboxIds,
+      ...(p.view === 'assigned' ? [p.userId ?? 0] : []),
+      cap + 1,
+    );
+    count = r?.n ?? 0;
   }
   return { count: Math.min(count, cap), capped: count > cap };
 }
@@ -206,20 +205,15 @@ async function viewPage<T extends Pick<ThreadRow, 'id' | 'last_message_at' | 'la
       : [];
   } else {
     const { where, sort } = p.view === 'assigned' ? { where: "assigned_to = ? AND folder != 'trash'", sort: 'last_message_at' } : viewSql(p.view);
-    // One indexed subquery per mailbox, merged: each reads at most one page.
-    const parts: string[] = [];
-    const params: (number | string)[] = [];
-    for (const m of p.mailboxIds) {
-      parts.push(
-        `SELECT * FROM (SELECT ${columns} FROM threads WHERE mailbox_id = ? AND ${where}
-          ${cursor ? `AND (${sort} < ? OR (${sort} = ? AND id < ?))` : ''} ORDER BY ${sort} DESC, id DESC LIMIT ?)`,
-      );
-      params.push(m);
-      if (p.view === 'assigned') params.push(p.userId ?? 0);
-      if (cursor) params.push(cursor.t, cursor.t, cursor.id);
-      params.push(limit + 1);
-    }
-    rows = await all<T>(db, `${parts.join(' UNION ALL ')} ORDER BY ${sort} DESC, id DESC LIMIT ?`, ...params, limit + 1);
+    rows = await all<T>(
+      db,
+      `SELECT ${columns} FROM threads WHERE mailbox_id IN (${placeholders(p.mailboxIds.length)}) AND ${where}
+        ${cursor ? `AND (${sort} < ? OR (${sort} = ? AND id < ?))` : ''} ORDER BY ${sort} DESC, id DESC LIMIT ?`,
+      ...p.mailboxIds,
+      ...(p.view === 'assigned' ? [p.userId ?? 0] : []),
+      ...(cursor ? [cursor.t, cursor.t, cursor.id] : []),
+      limit + 1,
+    );
   }
   const more = rows.length > limit;
   const page = rows.slice(0, limit);
@@ -417,7 +411,7 @@ export async function applyThreadAction(
   settings: AppSettings,
   threads: { id: number; mailboxId: number }[],
   action: ThreadAction,
-  opts: { labelId?: number; until?: number; userId?: number | null },
+  opts: { labelId?: number; until?: number; userId?: number | null; fromExternalSync?: boolean },
 ): Promise<void> {
   const db = env.DB;
   if (!threads.length) return;
@@ -502,7 +496,9 @@ export async function applyThreadAction(
         `SELECT a.upload_key FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.thread_id IN ${inList} AND a.upload_key LIKE 'uploads/%'`,
         ...ids,
       );
+      const extOps = opts.fromExternalSync ? [] : await enqueueExternalOpsForThreads(db, ids, 'delete');
       await db.batch([
+        ...extOps,
         db.prepare(`DELETE FROM threads WHERE id IN ${inList}`).bind(...ids),
         ...[...new Set(threads.map((t) => t.mailboxId))].map((m) => bumpState(db, m)),
       ]);
@@ -511,6 +507,9 @@ export async function applyThreadAction(
     }
     default:
       throw badRequest('Unknown action.');
+  }
+  if (!opts.fromExternalSync) {
+    stmts.push(...(await enqueueExternalOpsForThreads(db, ids, action)));
   }
   for (const m of new Set(threads.map((t) => t.mailboxId))) stmts.push(bumpState(db, m));
   await db.batch(stmts);

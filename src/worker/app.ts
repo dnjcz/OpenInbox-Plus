@@ -20,6 +20,9 @@ import { compose } from './routes/compose';
 import { admin } from './routes/admin';
 import { webhooks } from './routes/webhooks';
 import { bimi } from './routes/bimi';
+import { mcp } from './routes/mcp';
+import { protocol } from './routes/protocol';
+import { external } from './routes/external';
 
 export const app = new Hono<AppBindings>().basePath('/api');
 
@@ -74,7 +77,15 @@ app.use('*', async (c, next) => {
   await migrated(c.env);
   c.set('settings', await loadSettings(c.env.DB));
   const path = c.req.path;
-  if (path.startsWith('/api/webhooks/') || path.startsWith('/api/bimi/')) return next();
+  if (
+    path.startsWith('/api/webhooks/') ||
+    path.startsWith('/api/bimi/') ||
+    path === '/api/mcp' ||
+    path.startsWith('/api/mcp/') ||
+    path.startsWith('/api/protocol/')
+  ) {
+    return next();
+  }
   const s = await loadSession(c);
   c.set('user', s?.user ?? null);
   c.set('session', s?.session ?? null);
@@ -88,6 +99,8 @@ app.route('/setup', setup);
 app.route('/auth', auth);
 app.route('/webhooks', webhooks);
 app.route('/bimi', bimi);
+app.route('/mcp', mcp);
+app.route('/protocol', protocol);
 
 // A forced password change still allows changing the password (and reading the session).
 app.use('/account/*', async (c, next) => {
@@ -100,5 +113,6 @@ app.use('/admin/*', requireUser, requireAdmin);
 app.route('/admin', admin);
 
 app.use('*', requireUser);
+app.route('/external-accounts', external);
 app.route('/', mail);
 app.route('/', compose);

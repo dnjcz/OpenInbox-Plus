@@ -44,9 +44,11 @@ import {
   listMailboxesAdmin,
   mailboxSettings,
   removeAlias,
+  resolveMailboxKind,
   setMembers,
   updateMailbox,
 } from '../services/mailboxes';
+import { ensureMcpToken, getMcpPromptPayload, resetMcpToken } from '../services/mcp';
 import {
   attachAppDomain,
   checkDomainHealth,
@@ -81,6 +83,7 @@ import { Cloudflare, cfFromEnv, DEFAULT_CF_API } from '../cloudflare/client';
 import { checkPermissions, listZones, verifyToken, zoneAccess } from '../cloudflare/token';
 import { createDestination, deleteDestination, disableRule, listDestinations, listRules } from '../cloudflare/email-routing';
 import { R2S3Store, type R2Config } from '../storage/r2';
+import { envS3Config, r2Store } from '../storage';
 import { detectWorker } from '../cloudflare/workers';
 
 export const admin = new Hono<AppBindings>();
@@ -139,19 +142,40 @@ admin.get('/mailboxes', async (c) => c.json(await listMailboxesAdmin(c.env.DB)))
 admin.post('/mailboxes', async (c) => {
   const input = await body(c, createMailboxSchema);
   const id = await createMailbox(c.env.DB, input);
-  await audit(c.env.DB, { userId: currentUser(c).id, action: 'mailbox.created', target: String(id), details: { localPart: input.localPart }, ip: clientIp(c) });
+  await audit(c.env.DB, { userId: currentUser(c).id, action: 'mailbox.created', target: String(id), details: { localPart: input.localPart, kind: input.kind }, ip: clientIp(c) });
+  if (input.kind === 'mcp') {
+    await ensureMcpToken(c.env, id);
+    const mcpPrompt = await getMcpPromptPayload(c.env, new URL(c.req.url).origin, id);
+    return c.json({ id, mcpPrompt });
+  }
   return c.json({ id });
 });
 
 admin.get('/mailboxes/:id', async (c) => {
   const m = await getMailbox(c.env.DB, intParam(c, 'id'));
-  return c.json({ id: m.id, address: m.address, displayName: m.display_name, kind: m.kind, ...mailboxSettings(m) });
+  return c.json({ id: m.id, address: m.address, displayName: m.display_name, kind: resolveMailboxKind(m), ...mailboxSettings(m) });
 });
 
 admin.patch('/mailboxes/:id', async (c) => {
   const id = intParam(c, 'id');
-  await updateMailbox(c.env.DB, id, await body(c, updateMailboxSchema));
+  const input = await body(c, updateMailboxSchema);
+  await updateMailbox(c.env.DB, id, input);
+  if (input.kind === 'mcp') {
+    await ensureMcpToken(c.env, id);
+  }
   return c.json({ ok: true });
+});
+
+admin.get('/mailboxes/:id/mcp-prompt', async (c) => {
+  const id = intParam(c, 'id');
+  return c.json(await getMcpPromptPayload(c.env, new URL(c.req.url).origin, id));
+});
+
+admin.post('/mailboxes/:id/mcp-token/reset', async (c) => {
+  const id = intParam(c, 'id');
+  await resetMcpToken(c.env, id);
+  await audit(c.env.DB, { userId: currentUser(c).id, action: 'mailbox.mcp_token_reset', target: String(id), ip: clientIp(c) });
+  return c.json(await getMcpPromptPayload(c.env, new URL(c.req.url).origin, id));
 });
 
 admin.delete('/mailboxes/:id', async (c) => {
@@ -180,7 +204,8 @@ admin.put('/mailboxes/:id/members', async (c) => {
   const id = intParam(c, 'id');
   const { members } = await body(c, membersSchema);
   await setMembers(c.env.DB, id, members);
-  await audit(c.env.DB, { userId: currentUser(c).id, action: 'mailbox.members_changed', target: String(id), details: { members: members.map((m) => m.userId) }, ip: clientIp(c) });
+  const m = await getMailbox(c.env.DB, id);
+  await audit(c.env.DB, { userId: currentUser(c).id, action: 'mailbox.members_changed', target: m.address, details: { members: members.map((x) => x.userId) }, ip: clientIp(c) });
   return c.json({ ok: true });
 });
 
@@ -189,7 +214,7 @@ admin.put('/mailboxes/:id/members', async (c) => {
 admin.get('/domains', async (c) => {
   const rows = await all<{ id: number; name: string; zone_id: string; status: string; catch_all_mailbox_id: number | null; provider_id: number | null; setup_state: string; health: string; health_checked_at: number | null; app_hostname: string | null; created_at: number }>(
     c.env.DB,
-    'SELECT * FROM domains ORDER BY name',
+    'SELECT * FROM domains WHERE id != 0 ORDER BY name',
   );
   const counts = await all<{ domain_id: number; n: number }>(c.env.DB, 'SELECT domain_id, COUNT(*) AS n FROM addresses GROUP BY domain_id');
   const logos = new Map((await all<{ domain_id: number; updated_at: number }>(c.env.DB, 'SELECT domain_id, updated_at FROM sender_logos')).map((l) => [l.domain_id, l.updated_at]));
@@ -446,15 +471,35 @@ admin.post('/cloudflare/detect', async (c) => {
 
 async function r2Info(c: { env: AppBindings['Bindings'] }, settings: AppSettings) {
   let config: Omit<R2Config, 'secretAccessKey'> | null = null;
+  let source: 'stored' | 'env' | null = null;
   if (settings.r2Enc) {
     try {
       const { secretAccessKey: _secret, ...rest } = await decryptJsonSafe(c.env, settings.r2Enc);
       config = rest;
+      source = 'stored';
     } catch {
       config = null;
     }
   }
-  return { mode: settings.storageMode, configured: !!config, bucket: config?.bucket ?? null, accessKeyId: config?.accessKeyId ? `${config.accessKeyId.slice(0, 6)}…` : null };
+  if (!config) {
+    const fallback = envS3Config(c.env);
+    if (fallback) {
+      const { secretAccessKey: _secret, ...rest } = fallback;
+      config = rest;
+      source = 'env';
+    }
+  }
+  return {
+    mode: settings.storageMode,
+    configured: !!config,
+    source,
+    bucket: config?.bucket ?? null,
+    accessKeyId: config?.accessKeyId ? `${config.accessKeyId.slice(0, 6)}…` : null,
+    endpoint: config?.endpoint ?? null,
+    region: config?.region ?? null,
+    useVpc: !!config?.useVpc,
+    vpcAvailable: !!c.env.S3_STORAGE,
+  };
 }
 
 async function decryptJsonSafe(env: AppBindings['Bindings'], value: string): Promise<R2Config> {
@@ -498,13 +543,28 @@ admin.post('/storage/bucket', async (c) => {
 
 admin.post('/storage/r2', async (c) => {
   const settings = await settingsOf(c);
-  if (!settings.cfAccountId) throw conflict('OpenInbox does not know your Cloudflare account yet.');
   const input = await body(c, r2Schema);
-  const config: R2Config = { accountId: settings.cfAccountId, bucket: input.bucket, accessKeyId: input.accessKeyId, secretAccessKey: input.secretAccessKey };
+  const customEndpoint = input.endpoint?.trim() || undefined;
+  const useVpc = !!input.useVpc;
+  if (!useVpc && !customEndpoint && !settings.cfAccountId) {
+    throw conflict('OpenInbox does not know your Cloudflare account yet (or provide a custom S3 endpoint / Workers VPC).');
+  }
+  if (useVpc && !c.env.S3_STORAGE) {
+    throw badRequest('Workers VPC S3_STORAGE binding is not attached to this Worker.');
+  }
+  const config: R2Config = {
+    accountId: settings.cfAccountId,
+    bucket: input.bucket,
+    accessKeyId: input.accessKeyId,
+    secretAccessKey: input.secretAccessKey,
+    endpoint: customEndpoint,
+    region: input.region?.trim() || 'auto',
+    useVpc,
+  };
   try {
-    await new R2S3Store(config).selfTest();
+    await new R2S3Store(config, c.env.S3_STORAGE).selfTest();
   } catch (e) {
-    throw new HttpError(400, 'r2_test_failed', `R2 test failed: ${errorMessage(e)}`);
+    throw new HttpError(400, 'r2_test_failed', `Storage test failed: ${errorMessage(e)}`);
   }
   await saveSettings(c.env.DB, { r2Enc: await encryptJson(c.env, config), storageMode: 'r2' });
   await audit(c.env.DB, { userId: currentUser(c).id, action: 'storage.r2_enabled', target: input.bucket, ip: clientIp(c) });
@@ -513,9 +573,10 @@ admin.post('/storage/r2', async (c) => {
 
 admin.post('/storage/test', async (c) => {
   const settings = await settingsOf(c);
-  if (!settings.r2Enc) throw conflict('R2 is not configured.');
+  const store = await r2Store(c.env, settings);
+  if (!store) throw conflict('Object storage is not configured.');
   try {
-    await new R2S3Store(await decryptJsonSafe(c.env, settings.r2Enc)).selfTest();
+    await store.selfTest();
     return c.json({ ok: true });
   } catch (e) {
     return c.json({ ok: false, message: errorMessage(e) });
@@ -526,7 +587,7 @@ admin.post('/storage/mode', async (c) => {
   const { mode } = (await c.req.json()) as { mode?: string };
   if (mode !== 'text' && mode !== 'r2') throw badRequest('Unknown mode.');
   const settings = await settingsOf(c);
-  if (mode === 'r2' && !settings.r2Enc) throw conflict('Connect R2 first.');
+  if (mode === 'r2' && !settings.r2Enc && !envS3Config(c.env)) throw conflict('Connect S3 / R2 storage first.');
   await saveSettings(c.env.DB, { storageMode: mode });
   await audit(c.env.DB, { userId: currentUser(c).id, action: 'storage.mode', target: mode, ip: clientIp(c) });
   return c.json({ ok: true });

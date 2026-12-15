@@ -6,16 +6,16 @@ export const address = z.object({ name: z.string().max(200).default(''), address
 const id = z.coerce.number().int().positive();
 
 export const setupTokenSchema = z.object({
-  token: z.string().trim().min(20, 'That does not look like a Cloudflare API token.').max(200),
+  token: z.string().trim().min(20, '这看起来不像有效的 Cloudflare API 令牌。').max(200),
   newKey: z.boolean().default(false),
 });
 
 export const claimSchema = z.object({
   zoneId: z.string().min(10).max(64),
   localPart: z.string().trim().min(1).max(64),
-  displayName: z.string().trim().min(1, 'Enter your name.').max(100),
-  password: z.string().min(10, 'Use at least 10 characters.').max(256),
-  setupKey: z.string().min(1, 'Paste your recovery key.').max(500),
+  displayName: z.string().trim().min(1, '请输入你的姓名。').max(100),
+  password: z.string().min(10, '密码至少需要 10 个字符。').max(256),
+  setupKey: z.string().min(1, '请粘贴你的恢复密钥。').max(500),
   replaceMx: z.boolean().default(false),
 });
 
@@ -46,6 +46,7 @@ export const createUserSchema = z.object({
   newMailbox: z.object({ localPart: z.string().trim().min(1).max(64), domainId: id }).nullable().optional(),
   mailboxIds: z.array(id).max(100).optional(),
   password: z.string().max(256).optional(),
+  allowProtocols: z.boolean().optional(),
 });
 
 export const updateUserSchema = z.object({
@@ -53,6 +54,7 @@ export const updateUserSchema = z.object({
   role: z.enum(['admin', 'member']).optional(),
   status: z.enum(['active', 'disabled']).optional(),
   email: z.string().trim().min(3).max(254).optional(),
+  allowProtocols: z.boolean().optional(),
 });
 
 export const memberSchema = z.object({ userId: id, canSend: z.boolean().default(true) });
@@ -61,7 +63,7 @@ export const createMailboxSchema = z.object({
   localPart: z.string().trim().min(1).max(64),
   domainId: id,
   displayName: z.string().trim().max(100).default(''),
-  kind: z.enum(['personal', 'shared']).default('personal'),
+  kind: z.enum(['personal', 'shared', 'mcp']).default('personal'),
   members: z.array(memberSchema).max(200).default([]),
 });
 
@@ -75,10 +77,48 @@ export const autoReplySchema = z.object({
 
 export const updateMailboxSchema = z.object({
   displayName: z.string().trim().max(100).optional(),
-  kind: z.enum(['personal', 'shared']).optional(),
+  kind: z.enum(['personal', 'shared', 'mcp']).optional(),
   signature: z.string().max(20_000).optional(),
   autoReply: autoReplySchema.nullable().optional(),
   forwardTo: z.array(z.string().trim().max(254)).max(5).optional(),
+});
+
+export const protocolPasswordNameSchema = z.object({
+  name: z.string().trim().min(1, '请输入密码名称。').max(60),
+});
+
+export const externalAccountSchema = z.object({
+  email: z.string().trim().email('请输入有效的邮箱地址。').max(254),
+  displayName: z.string().trim().max(100).default(''),
+  inProtocol: z.enum(['imap', 'pop3']).default('imap'),
+  inHost: z.string().trim().min(1, '请输入收件服务器地址。').max(255),
+  inPort: z.number().int().min(1).max(65535),
+  inSecurity: z.enum(['tls', 'starttls', 'none']).default('tls'),
+  inUsername: z.string().trim().min(1).max(254).optional(),
+  inPassword: z.string().min(1, '请输入密码或授权码。').max(512),
+  smtpHost: z.string().trim().min(1, '请输入发件服务器地址。').max(255),
+  smtpPort: z.number().int().min(1).max(65535),
+  smtpSecurity: z.enum(['tls', 'starttls', 'none']).default('tls'),
+  smtpUsername: z.string().trim().min(1).max(254).optional(),
+  smtpPassword: z.string().min(1).max(512).optional(),
+  syncChannel: z.enum(['auto', 'flys2', 'worker']).default('auto'),
+});
+
+export const externalAccountUpdateSchema = z.object({
+  displayName: z.string().trim().max(100).optional(),
+  inProtocol: z.enum(['imap', 'pop3']).optional(),
+  inHost: z.string().trim().min(1).max(255).optional(),
+  inPort: z.number().int().min(1).max(65535).optional(),
+  inSecurity: z.enum(['tls', 'starttls', 'none']).optional(),
+  inUsername: z.string().trim().min(1).max(254).optional(),
+  inPassword: z.string().min(1).max(512).optional(),
+  smtpHost: z.string().trim().min(1).max(255).optional(),
+  smtpPort: z.number().int().min(1).max(65535).optional(),
+  smtpSecurity: z.enum(['tls', 'starttls', 'none']).optional(),
+  smtpUsername: z.string().trim().min(1).max(254).optional(),
+  smtpPassword: z.string().min(1).max(512).optional(),
+  syncChannel: z.enum(['auto', 'flys2', 'worker']).optional(),
+  syncEnabled: z.boolean().optional(),
 });
 
 export const aliasSchema = z.object({ localPart: z.string().trim().min(1).max(64), domainId: id });
@@ -114,9 +154,12 @@ export const providerPatchSchema = z.object({
 });
 
 export const r2Schema = z.object({
-  bucket: z.string().trim().min(3).max(63).regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/, 'Bucket names use lowercase letters, digits and dashes.'),
+  bucket: z.string().trim().min(3).max(63).regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/, '存储桶名称只能包含小写字母、数字和连字符。'),
   accessKeyId: z.string().trim().min(10).max(200),
   secretAccessKey: z.string().trim().min(10).max(200),
+  endpoint: z.string().trim().max(500).optional(),
+  region: z.string().trim().max(64).optional(),
+  useVpc: z.boolean().optional(),
 });
 
 export const settingsSchema = z.object({

@@ -6,18 +6,18 @@ import type { Address, Mailbox, Message } from './types';
 export type View = (typeof FOLDERS)[number] | 'scheduled' | 'assigned' | `label-${number}` | 'search';
 
 export const VIEW_LABELS: Record<string, string> = {
-  inbox: 'Inbox',
-  starred: 'Starred',
-  snoozed: 'Snoozed',
-  sent: 'Sent',
-  drafts: 'Drafts',
-  scheduled: 'Scheduled',
-  archive: 'Archive',
-  allmail: 'All mail',
-  spam: 'Spam',
-  trash: 'Trash',
-  assigned: 'Assigned to me',
-  search: 'Search',
+  inbox: '收件箱',
+  starred: '星标邮件',
+  snoozed: '稍后处理',
+  sent: '已发送',
+  drafts: '草稿箱',
+  scheduled: '定时发送',
+  archive: '归档',
+  allmail: '全部邮件',
+  spam: '垃圾邮件',
+  trash: '回收站',
+  assigned: '分配给我',
+  search: '搜索',
 };
 
 export function viewQuery(view: string): string {
@@ -32,8 +32,8 @@ export function ownAddresses(mailboxes: Mailbox[]): Set<string> {
 export function participantLabel(list: Address[], own: Set<string>, max = 3): string {
   const people = [...new Map(list.map((a) => [a.address.toLowerCase(), a])).values()];
   // One person: the full name. Several: first names, like most mail clients.
-  if (people.length === 1) return own.has(people[0].address.toLowerCase()) ? 'me' : displayName(people[0]);
-  const names = people.map((a) => (own.has(a.address.toLowerCase()) ? 'me' : displayName(a).split(' ')[0] || a.address));
+  if (people.length === 1) return own.has(people[0].address.toLowerCase()) ? '我' : displayName(people[0]);
+  const names = people.map((a) => (own.has(a.address.toLowerCase()) ? '我' : displayName(a).split(' ')[0] || a.address));
   const unique = [...new Set(names.reverse())].reverse();
   if (unique.length <= max) return unique.join(', ');
   return `${unique.slice(0, max - 1).join(', ')} … ${unique[unique.length - 1]}`;
@@ -64,16 +64,16 @@ export function replyRecipients(m: Message, all: boolean, own: Set<string>): { t
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function quoteHtml(m: Message): string {
-  const header = `On ${fullDate(m.sentAt)}, ${esc(displayName(m.from))} &lt;${esc(m.from.address)}&gt; wrote:`;
+  const header = `${fullDate(m.sentAt)}，${esc(displayName(m.from))} &lt;${esc(m.from.address)}&gt; 写道：`;
   const body = m.html ? m.html.replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '') : `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>`;
   return `<p></p><p>${header}</p><blockquote>${body}</blockquote>`;
 }
 
 export function forwardHtml(m: Message): string {
-  const line = (k: string, v: string) => `${k}: ${esc(v)}<br>`;
+  const line = (k: string, v: string) => `${k}：${esc(v)}<br>`;
   const list = (a: Address[]) => a.map((x) => (x.name ? `${x.name} <${x.address}>` : x.address)).join(', ');
   const body = m.html ? m.html.replace(/<(script|style|head)[\s\S]*?<\/\1>/gi, '') : `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>`;
-  return `<p></p><p>---------- Forwarded message ----------<br>${line('From', list([m.from]))}${line('Date', fullDate(m.sentAt))}${line('Subject', m.subject)}${line('To', list(m.to))}${m.cc.length ? line('Cc', list(m.cc)) : ''}</p>${body}`;
+  return `<p></p><p>---------- 转发的邮件 ----------<br>${line('发件人', list([m.from]))}${line('日期', fullDate(m.sentAt))}${line('主题', m.subject)}${line('收件人', list(m.to))}${m.cc.length ? line('抄送', list(m.cc)) : ''}</p>${body}`;
 }
 
 export function snoozePresets(now = new Date()): { label: string; at: number }[] {
@@ -89,9 +89,9 @@ export function snoozePresets(now = new Date()): { label: string; at: number }[]
   const mon = new Date(now);
   mon.setDate(now.getDate() + ((8 - now.getDay()) % 7 || 7));
   return [
-    { label: 'Later today', at: laterToday.getTime() },
-    { label: 'Tomorrow morning', at: tomorrow.getTime() },
-    { label: 'This weekend', at: at(sat, 9).getTime() },
-    { label: 'Next week', at: at(mon, 8).getTime() },
+    { label: '今天晚些时候', at: laterToday.getTime() },
+    { label: '明天上午', at: tomorrow.getTime() },
+    { label: '本周末', at: at(sat, 9).getTime() },
+    { label: '下周', at: at(mon, 8).getTime() },
   ];
 }

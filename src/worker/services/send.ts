@@ -1,4 +1,4 @@
-// Drafts and the send pipeline:
+﻿// Drafts and the send pipeline:
 //   check the sender owns the From address -> check suppressions -> resolve provider (domain
 //   override, else default, falling back down the priority list when a cap is hit) -> check quota
 //   -> send with our own Message-ID, also appended to References -> archive the sent .eml and store
@@ -20,6 +20,9 @@ import { buildReferences, newMessageId, normalizeSubject } from '../mail/threadi
 import { decodeAttachment } from '../mail/decode';
 import { activeStore, storeFor } from '../storage';
 import { adapterFor, type ProviderRow } from '../providers';
+import { SmtpAdapter } from '../providers/smtp';
+import { decrypt } from '../lib/crypto';
+import type { ExternalAccountRow } from './external-accounts';
 import { ProviderError, type OutgoingAttachment, type OutgoingMessage } from '../providers/types';
 import { fitBody } from './bodies';
 import { quotaStmt, quotaUse, remaining } from './quota';
@@ -266,6 +269,7 @@ export async function sendDraft(env: Env, user: SessionUser, id: number, sendAt?
   return deliver(env, await loadSettings(db), id);
 }
 
+
 export async function cancelScheduled(env: Env, user: SessionUser, id: number): Promise<void> {
   const db = env.DB;
   const m = await first<{ thread_id: number; mailbox_id: number }>(db, "SELECT thread_id, mailbox_id FROM messages WHERE id = ? AND status = 'scheduled'", id);
@@ -289,6 +293,99 @@ export async function retryMessage(env: Env, user: SessionUser | null, id: numbe
     if (!access?.can_send && user.role === 'member') throw notFound('Failed message not found.');
   }
   return deliver(env, await loadSettings(db), id);
+}
+
+// System/MCP/SMTP-gateway send without a browser SessionUser.
+export async function sendFromMailbox(
+  env: Env,
+  input: {
+    mailboxId: number;
+    from?: string;
+    to: Address[];
+    cc?: Address[];
+    bcc?: Address[];
+    subject: string;
+    text?: string;
+    html?: string;
+    replyToMessageId?: number | null;
+    sentBy?: number | null;
+  },
+): Promise<{ id: number; threadId: number; status: string; error?: string }> {
+  const db = env.DB;
+  let fromAddr = input.from;
+  if (!fromAddr) {
+    const primary = await first<{ address: string }>(
+      db,
+      'SELECT address FROM addresses WHERE mailbox_id = ? ORDER BY is_primary DESC, id ASC LIMIT 1',
+      input.mailboxId,
+    );
+    if (!primary) throw notFound('Mailbox address not found.');
+    fromAddr = primary.address;
+  }
+  const from = await fromAddressFor(db, input.mailboxId, fromAddr);
+  const to = cleanList(input.to);
+  const cc = cleanList(input.cc ?? []);
+  const bcc = cleanList(input.bcc ?? []);
+  if (!to.length && !cc.length && !bcc.length) throw badRequest('Add at least one recipient.');
+
+  const subject = input.subject.replace(/[\r\n]+/g, ' ').trim().slice(0, 900);
+  const text = input.text ?? (input.html ? htmlToText(input.html) : '');
+  const html = input.html ?? (text ? `<pre style="font-family:inherit;white-space:pre-wrap">${text.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]!))}</pre>` : '');
+  const now = Date.now();
+  const body = fitBody({
+    subject,
+    fromText: `${from.displayName} ${from.address}`,
+    toText: [...to, ...cc].map((a) => `${a.name} ${a.address}`).join(', '),
+    text,
+    html,
+    headers: [],
+  });
+  if (body.truncated) throw badRequest('This message is too long to send.');
+
+  const id = newId();
+  let threadId: number;
+  let inReplyTo: string | null = null;
+  let refs: string[];
+  const ownId = newMessageId(domainOf(from.address));
+  const stmts: D1PreparedStatement[] = [];
+
+  if (input.replyToMessageId) {
+    const parent = await first<{ thread_id: number; mailbox_id: number; message_id: string | null; refs: string | null }>(
+      db,
+      'SELECT thread_id, mailbox_id, message_id, refs FROM messages WHERE id = ?',
+      input.replyToMessageId,
+    );
+    if (!parent || parent.mailbox_id !== input.mailboxId) throw notFound('The message you are replying to was not found.');
+    threadId = parent.thread_id;
+    inReplyTo = parent.message_id;
+    refs = buildReferences((parent.refs ?? '').split(' ').filter(Boolean), parent.message_id, ownId);
+    stmts.push(db.prepare('UPDATE threads SET draft_count = draft_count + 1, updated_at = ? WHERE id = ?').bind(now, threadId));
+  } else {
+    threadId = newId();
+    refs = [ownId];
+    stmts.push(
+      db
+        .prepare(
+          "INSERT INTO threads (id, mailbox_id, folder, subject, subject_norm, snippet, participants, message_count, draft_count, last_message_at, updated_at) VALUES (?, ?, 'archive', ?, ?, ?, ?, 0, 1, ?, ?)",
+        )
+        .bind(threadId, input.mailboxId, subject, normalizeSubject(subject), makeSnippet(text), JSON.stringify([{ name: from.displayName, address: from.address }]), now, now),
+    );
+  }
+
+  stmts.push(
+    db
+      .prepare(
+        `INSERT INTO messages (id, thread_id, mailbox_id, direction, status, message_id, in_reply_to, refs, from_addr, from_name, to_addrs, cc_addrs, bcc_addrs,
+           subject, snippet, sent_at, is_read, sent_by, created_at) VALUES (?, ?, ?, 'out', 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      )
+      .bind(id, threadId, input.mailboxId, ownId, inReplyTo, refs.join(' '), from.address, from.displayName, JSON.stringify(to), JSON.stringify(cc), JSON.stringify(bcc), subject, makeSnippet(text), now, input.sentBy ?? null, now),
+    db.prepare('INSERT INTO message_bodies (message_id, subject, from_text, to_text, text, html) VALUES (?, ?, ?, ?, ?, ?)').bind(id, body.subject, body.fromText, body.toText, body.text, body.html),
+    bumpState(db, input.mailboxId),
+  );
+
+  await db.batch(stmts);
+  const res = await deliver(env, await loadSettings(db), id);
+  return { id, threadId, ...res };
 }
 
 async function providerCandidates(db: D1Database, fromDomain: string): Promise<ProviderRow[]> {
@@ -433,6 +530,35 @@ export async function deliver(env: Env, settings: AppSettings, id: number): Prom
       raw,
     };
 
+    const ext = await first<ExternalAccountRow>(db, 'SELECT * FROM external_accounts WHERE mailbox_id = ?', before.mailbox_id);
+    if (ext) {
+      if (!ext.sync_enabled) return await fail('该第三方邮箱已停止托管，无法继续发信。', false);
+      const freshFlys2 = ext.flys2_heartbeat_at !== null && now - ext.flys2_heartbeat_at < 90_000;
+      if (ext.active_channel === 'flys2' && freshFlys2) {
+        await run(
+          db,
+          'INSERT OR REPLACE INTO external_send_queue (message_id, account_id, raw_mime, created_at) VALUES (?, ?, ?, ?)',
+          id,
+          ext.id,
+          raw,
+          now,
+        );
+        return { status: 'sending' };
+      }
+      const smtpPassword = await decrypt(env, ext.smtp_password_enc);
+      const adapter = new SmtpAdapter({
+        host: ext.smtp_host,
+        port: ext.smtp_port,
+        security: ext.smtp_security,
+        username: ext.smtp_username,
+        password: smtpPassword,
+      });
+      const result = await adapter.send(outgoing);
+      await recordSent(env, settings, before, null, result.providerMessageId, raw, attachments, wasDraft, recipients, now);
+      log('send.sent_external', { id, accountId: ext.id, recipients: recipients.length });
+      return { status: 'sent' };
+    }
+
     let candidates: ProviderRow[];
     try {
       candidates = await providerCandidates(db, domainOf(from.address));
@@ -471,7 +597,7 @@ async function recordSent(
   env: Env,
   settings: AppSettings,
   m: MessageRow,
-  provider: ProviderRow,
+  provider: ProviderRow | null,
   providerMessageId: string | null,
   raw: string,
   attachments: { id: number; att: OutgoingAttachment }[],
@@ -498,7 +624,7 @@ async function recordSent(
       .prepare(
         "UPDATE messages SET status = 'sent', provider_id = ?, provider_message_id = ?, sent_at = ?, attempts = attempts + 1, error = NULL, send_at = NULL, raw_key = ?, raw_store = ?, size = ? WHERE id = ?",
       )
-      .bind(provider.id, providerMessageId, now, rawStore ? rawKey : null, rawStore, bytes.byteLength, m.id),
+      .bind(provider?.id ?? null, providerMessageId, now, rawStore ? rawKey : null, rawStore, bytes.byteLength, m.id),
   ];
   const thread = await first<{ participants: string }>(db, 'SELECT participants FROM threads WHERE id = ?', m.thread_id);
   const participants = mergeParticipants(parseJson<Address[]>(thread?.participants, []), { name: m.from_name, address: m.from_addr });
@@ -509,7 +635,7 @@ async function recordSent(
            participants = ?, has_attachments = MAX(has_attachments, ?), updated_at = ? WHERE id = ?`,
       )
       .bind(wasDraft ? 1 : 0, wasDraft ? 1 : 0, now, now, JSON.stringify(participants), attachments.length ? 1 : 0, now, m.thread_id),
-    quotaStmt(db, provider.id, Math.max(1, recipients.length)),
+    ...(provider ? [quotaStmt(db, provider.id, Math.max(1, recipients.length))] : []),
     dailyStatStmt(db, m.mailbox_id, 'sent'),
     counterStmt(db, 'sent', 1),
     bumpState(db, m.mailbox_id),

@@ -7,6 +7,7 @@ import { fullDate } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { withSignature, Composer, type ComposeState, type SendRequest } from './Composer';
 import { MailSidebar } from './MailSidebar';
+import { ExternalAccountsPage } from './ExternalAccountsPage';
 import { ThreadList } from './ThreadList';
 import { ThreadView } from './ThreadView';
 import { useMailboxes, useMailSync, useThreadActions, useThreads, useViewAction, useViewCount, type Action, type ActionOpts, type BulkProgress } from './data';
@@ -15,24 +16,45 @@ import { Kbd, PageSpinner } from '../../components/ui/misc';
 import type { ThreadSummary } from '../../lib/types';
 
 const BULK_VERBS: Partial<Record<Action, string>> = {
-  archive: 'Archiving',
-  inbox: 'Moving to Inbox',
-  trash: 'Moving to Trash',
-  delete: 'Deleting',
-  spam: 'Marking as spam',
-  read: 'Marking as read',
-  unread: 'Marking as unread',
-  star: 'Starring',
-  unstar: 'Unstarring',
-  snooze: 'Snoozing',
+  archive: '正在归档',
+  inbox: '正在移至收件箱',
+  trash: '正在移至回收站',
+  delete: '正在彻底删除',
+  spam: '正在标记为垃圾邮件',
+  read: '正在标为已读',
+  unread: '正在标为未读',
+  star: '正在加星标',
+  unstar: '正在取消星标',
+  snooze: '正在设为稍后处理',
 };
 
 export default function MailPage() {
   return (
     <Routes>
+      <Route path="external" element={<ExternalMailShell />} />
       <Route path=":mailbox/:view/:threadId?" element={<MailApp />} />
       <Route path="*" element={<Navigate to="/mail/all/inbox" replace />} />
     </Routes>
+  );
+}
+
+function ExternalMailShell() {
+  const navigate = useNavigate();
+  const { data: mailboxes } = useMailboxes();
+  return (
+    <div className="flex h-full min-h-0">
+      <aside className="hidden w-[232px] shrink-0 border-r border-border bg-surface md:block">
+        <MailSidebar
+          mailboxes={mailboxes ?? []}
+          current="external"
+          view="external"
+          onCompose={() => navigate('/mail/all/inbox')}
+        />
+      </aside>
+      <main className="min-w-0 flex-1 bg-bg">
+        <ExternalAccountsPage />
+      </main>
+    </div>
   );
 }
 
@@ -90,21 +112,21 @@ function MailApp() {
     (action: Action, opts: ActionOpts = {}, label?: string, whole = allMatching) => {
       if (whole) {
         if (progress) {
-          toast.info('Wait for the current action to finish.');
+          toast.info('请等待当前操作完成。');
           return;
         }
         setSelected(new Set());
-        setProgress({ verb: BULK_VERBS[action] ?? 'Updating', done: 0, total: matchCount && !matchCount.capped ? matchCount.count : null });
+        setProgress({ verb: BULK_VERBS[action] ?? '正在更新', done: 0, total: matchCount && !matchCount.capped ? matchCount.count : null });
         viewAction(mailboxParam, view, action, opts, (done) => setProgress((p) => p && { ...p, done }))
-          .then((n) => toast.success(`${label ?? 'Updated'} · ${n.toLocaleString()} conversation${n === 1 ? '' : 's'}`))
-          .catch((e: Error & { done?: number }) => toast.error(`Stopped after ${(e.done ?? 0).toLocaleString()} conversations: ${errorText(e)}`))
+          .then((n) => toast.success(`${label ?? '已更新'} · ${n.toLocaleString()} 个会话`))
+          .catch((e: Error & { done?: number }) => toast.error(`处理 ${(e.done ?? 0).toLocaleString()} 个会话后中断：${errorText(e)}`))
           .finally(() => setProgress(null));
         return;
       }
       if (!selected.size) return;
       act([...selected], action, opts)
         .then(() => label && toast.success(label))
-        .catch(() => toast.error('Something went wrong.'));
+        .catch(() => toast.error('操作失败，请稍后重试。'));
       setSelected(new Set());
     },
     [allMatching, progress, matchCount, mailboxParam, view, selected, act, viewAction, setSelected, toast],
@@ -145,7 +167,7 @@ function MailApp() {
       const boxes = (mailboxes ?? []).filter((m) => m.canSend);
       const preferred = boxes.find((m) => String(m.id) === mailboxParam) ?? boxes[0];
       if (!preferred && !state?.mailboxId) {
-        toast.error('You cannot send from any inbox. Ask an admin for access.');
+        toast.error('你没有可发信的邮箱权限，请联系管理员开通。');
         return;
       }
       const box = (mailboxes ?? []).find((m) => m.id === state?.mailboxId) ?? preferred!;
@@ -197,24 +219,24 @@ function MailApp() {
     async (id: number, sendAt?: number | null) => {
       // A failed send stays in the thread as a failed message; Retry sends it again.
       const retry = {
-        label: 'Retry',
+        label: '重试',
         onClick: () =>
           post<{ status: string; error?: string }>(`/messages/${id}/retry`)
-            .then((r) => (r.status === 'sent' ? toast.success('Message sent') : toast.error(r.error ? `Not sent: ${r.error}` : 'Still not sent.')))
+            .then((r) => (r.status === 'sent' ? toast.success('邮件已发送') : toast.error(r.error ? `发送失败：${r.error}` : '仍未发送成功。')))
             .catch((e) => toast.error(errorText(e)))
             .finally(refresh),
       };
       try {
         const r = await post<{ status: string; error?: string }>(`/drafts/${id}/send`, { sendAt: sendAt ?? null });
-        if (r.status === 'sent') toast.success('Message sent');
+        if (r.status === 'sent') toast.success('邮件已发送');
         else if (r.status === 'scheduled')
-          toast.success(`Scheduled for ${fullDate(sendAt!)}`, {
-            label: 'Undo',
-            onClick: () => post(`/messages/${id}/cancel-schedule`).then(() => toast.success('Moved back to drafts')).catch((e) => toast.error(errorText(e))).finally(refresh),
+          toast.success(`已定时于 ${fullDate(sendAt!)} 发送`, {
+            label: '撤销',
+            onClick: () => post(`/messages/${id}/cancel-schedule`).then(() => toast.success('已移回草稿箱')).catch((e) => toast.error(errorText(e))).finally(refresh),
           });
-        else toast.error(r.error ? `Not sent: ${r.error}` : 'Not sent.', retry);
+        else toast.error(r.error ? `发送失败：${r.error}` : '发送失败。', retry);
       } catch (e) {
-        toast.error(`Not sent: ${errorText(e)}`);
+        toast.error(`发送失败：${errorText(e)}`);
       } finally {
         refresh();
       }
@@ -235,9 +257,9 @@ function MailApp() {
       }, UNDO_MS);
       pending.current.set(r.draftId, timer);
       toast.pending(
-        'Sending…',
+        '正在发送…',
         {
-          label: 'Undo',
+          label: '撤销',
           onClick: () => {
             clearTimeout(timer);
             pending.current.delete(r.draftId);
@@ -335,18 +357,18 @@ function MailApp() {
           }
           break;
         case 'e':
-          if (onSelection) bulkAction(view === 'archive' ? 'inbox' : 'archive', {}, view === 'archive' ? 'Moved to Inbox' : 'Archived');
-          else if (target.length) act(target, view === 'archive' ? 'inbox' : 'archive').then(() => toast.success(view === 'archive' ? 'Moved to Inbox' : 'Archived'));
+          if (onSelection) bulkAction(view === 'archive' ? 'inbox' : 'archive', {}, view === 'archive' ? '已移至收件箱' : '已归档');
+          else if (target.length) act(target, view === 'archive' ? 'inbox' : 'archive').then(() => toast.success(view === 'archive' ? '已移至收件箱' : '已归档'));
           leave();
           break;
         case '#':
-          if (onSelection) bulkAction('trash', {}, 'Moved to Trash');
-          else if (target.length) act(target, 'trash').then(() => toast.success('Moved to Trash'));
+          if (onSelection) bulkAction('trash', {}, '已移至回收站');
+          else if (target.length) act(target, 'trash').then(() => toast.success('已移至回收站'));
           leave();
           break;
         case '!':
-          if (onSelection) bulkAction('spam', {}, 'Marked as spam');
-          else if (target.length) act(target, 'spam').then(() => toast.success('Marked as spam'));
+          if (onSelection) bulkAction('spam', {}, '已标记为垃圾邮件');
+          else if (target.length) act(target, 'spam').then(() => toast.success('已标记为垃圾邮件'));
           leave();
           break;
         case 's': {
@@ -380,7 +402,7 @@ function MailApp() {
   // The browser tab shows the unread count.
   useEffect(() => {
     const unread = (mailboxes ?? []).reduce((n, m) => n + (m.unread.inbox ?? 0), 0);
-    document.title = unread ? `(${unread}) Inbox · OpenInbox` : 'OpenInbox';
+    document.title = unread ? `(${unread}) 收件箱 · OpenInbox` : 'OpenInbox';
     return () => {
       document.title = 'OpenInbox';
     };
@@ -451,9 +473,9 @@ function MailApp() {
             <div className="mb-[18px] grid h-[52px] w-[52px] place-items-center rounded-[15px] border border-border bg-surface text-faint shadow-card">
               <Inbox className="h-[22px] w-[22px]" />
             </div>
-            <div className="text-[15px] font-semibold">Select a conversation</div>
+            <div className="text-[15px] font-semibold">选择一个会话</div>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-[13px] text-muted">
-              Press <Kbd>c</Kbd> to compose, <Kbd>/</Kbd> to search, <Kbd>?</Kbd> for shortcuts
+              按 <Kbd>c</Kbd> 写信，<Kbd>/</Kbd> 搜索，<Kbd>?</Kbd> 查看快捷键
             </div>
           </div>
         )}

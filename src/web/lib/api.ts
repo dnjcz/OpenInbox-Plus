@@ -49,7 +49,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
     } catch {
       // not JSON
     }
-    const err = new ApiError(res.status, payload.error?.code ?? 'error', payload.error?.message ?? `Request failed (${res.status})`, payload.error?.details);
+    const err = new ApiError(res.status, payload.error?.code ?? 'error', payload.error?.message ?? `请求失败 (${res.status})`, payload.error?.details);
     for (const l of listeners) l(err);
     throw err;
   }

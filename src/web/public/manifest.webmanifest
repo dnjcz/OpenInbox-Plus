@@ -1,7 +1,7 @@
 {
   "name": "OpenInbox",
   "short_name": "OpenInbox",
-  "description": "Your own email, on your own domains.",
+  "description": "自有域名上的专属邮件服务。",
   "start_url": "/mail",
   "scope": "/",
   "display": "standalone",

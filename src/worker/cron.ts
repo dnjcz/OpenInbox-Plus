@@ -4,6 +4,7 @@ import type { Env } from './env';
 import { loadSettings } from './db/settings';
 import { all } from './db/db';
 import { processQueue } from './services/send';
+import { syncDueExternalAccountsOnCron } from './services/external-imap-pop';
 import { wakeSnoozed } from './services/threads';
 import { retryUnparsed } from './services/inbound';
 import { reparseQueued } from './services/reparse';
@@ -35,6 +36,7 @@ export async function handleScheduled(controller: ScheduledController, env: Env)
   }
   await safely('queue', () => processQueue(env));
   await safely('snooze', () => wakeSnoozed(env.DB));
+  await safely('external-sync', () => syncDueExternalAccountsOnCron(env));
   const minute = new Date(controller.scheduledTime).getUTCMinutes();
   if (minute % 10 === 0) {
     await safely('unparsed', () => retryUnparsed(env));

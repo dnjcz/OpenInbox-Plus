@@ -34,17 +34,17 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout title={`Sign in to ${session?.instanceName ?? 'OpenInbox'}`} footer={<Link to="/recover" className="hover:text-fg">Owner locked out?</Link>}>
+    <AuthLayout title={`登录 ${session?.instanceName ?? 'OpenInbox'}`} footer={<Link to="/recover" className="hover:text-fg">所有者无法登录？</Link>}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert tone="danger">{error}</Alert>}
-        <Field label="Email" id="email">
+        <Field label="邮箱" id="email">
           <Input id="email" type="email" autoComplete="username" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@yourdomain.com" />
         </Field>
-        <Field label="Password" id="password">
+        <Field label="密码" id="password">
           <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <Button type="submit" variant="primary" className="w-full justify-center" size="lg" loading={busy}>
-          Sign in
+          登录
         </Button>
       </form>
     </AuthLayout>

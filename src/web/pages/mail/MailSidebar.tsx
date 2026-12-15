@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router';
-import { AlarmClock, Archive, AtSign, CalendarClock, ChevronDown, FileText, Inbox, Layers, Mails, OctagonAlert, Send, Settings, SquarePen, Star, Trash2, UserCheck, UsersRound, X } from 'lucide-react';
+import { AlarmClock, Archive, AtSign, CalendarClock, ChevronDown, FileText, Inbox, Layers, MailPlus, Mails, OctagonAlert, Send, Settings, SquarePen, Star, Trash2, UserCheck, UsersRound, X } from 'lucide-react';
 import { cn, storageGet, storageSet } from '../../lib/utils';
 import { useSession } from '../../lib/session';
 import type { Mailbox } from '../../lib/types';
@@ -9,16 +9,16 @@ import { Avatar } from '../../components/ui/misc';
 import { labelDot } from './labels';
 
 const FOLDERS = [
-  { view: 'inbox', label: 'Inbox', Icon: Inbox },
-  { view: 'starred', label: 'Starred', Icon: Star },
-  { view: 'snoozed', label: 'Snoozed', Icon: AlarmClock },
-  { view: 'sent', label: 'Sent', Icon: Send },
-  { view: 'drafts', label: 'Drafts', Icon: FileText },
-  { view: 'scheduled', label: 'Scheduled', Icon: CalendarClock },
-  { view: 'archive', label: 'Archive', Icon: Archive },
-  { view: 'allmail', label: 'All mail', Icon: Mails },
-  { view: 'spam', label: 'Spam', Icon: OctagonAlert },
-  { view: 'trash', label: 'Trash', Icon: Trash2 },
+  { view: 'inbox', label: '收件箱', Icon: Inbox },
+  { view: 'starred', label: '星标邮件', Icon: Star },
+  { view: 'snoozed', label: '稍后处理', Icon: AlarmClock },
+  { view: 'sent', label: '已发送', Icon: Send },
+  { view: 'drafts', label: '草稿箱', Icon: FileText },
+  { view: 'scheduled', label: '定时发送', Icon: CalendarClock },
+  { view: 'archive', label: '归档', Icon: Archive },
+  { view: 'allmail', label: '全部邮件', Icon: Mails },
+  { view: 'spam', label: '垃圾邮件', Icon: OctagonAlert },
+  { view: 'trash', label: '回收站', Icon: Trash2 },
 ];
 
 // shrink-0: the nav scrolls, and flex items would otherwise squash to their text height.
@@ -124,10 +124,10 @@ export function MailSidebar({
           strong: f.view === 'inbox',
         }),
       )}
-      {m.kind === 'shared' && item(base, 'assigned', 'Assigned to me', UserCheck)}
+      {m.kind === 'shared' && item(base, 'assigned', '分配给我', UserCheck)}
       {m.labels.length > 0 && (
         <>
-          <div className="mt-1.5 flex h-[26px] shrink-0 items-center px-2 text-[11.5px] font-medium text-faint">Labels</div>
+          <div className="mt-1.5 flex h-[26px] shrink-0 items-center px-2 text-[11.5px] font-medium text-faint">标签</div>
           {m.labels.map((l) => (
             <NavLink
               key={l.id}
@@ -152,27 +152,42 @@ export function MailSidebar({
         <div className="flex items-center gap-2.5 px-4 pt-3 pb-2 md:hidden">
           <LogoMark size={24} />
           <span className="flex-1 truncate text-[15px] font-semibold">{session?.instanceName ?? 'OpenInbox'}</span>
-          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label="Close menu">
+          <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label="关闭菜单">
             <X className="h-[18px] w-[18px]" />
           </button>
         </div>
       )}
-      <div className="px-3 pt-3 pb-1.5 max-md:pt-1.5">
+      <div className="space-y-1.5 px-3 pt-3 pb-1.5 max-md:pt-1.5">
+        <NavLink
+          to="/mail/external"
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cn(
+              'flex h-9 w-full items-center gap-2 rounded-[9px] border px-3 text-[13px] font-medium transition-colors md:h-[34px]',
+              isActive
+                ? 'border-primary/40 bg-primary-soft text-primary-text'
+                : 'border-border bg-surface text-fg hover:bg-surface-2',
+            )
+          }
+        >
+          <MailPlus className="h-4 w-4 shrink-0" />
+          <span className="flex-1 truncate">第三方邮箱</span>
+        </NavLink>
         <button
           type="button"
           onClick={onCompose}
           className="flex h-11 w-full items-center gap-[9px] rounded-[10px] bg-primary pr-2.5 pl-3 text-[15px] font-medium text-primary-fg shadow-[var(--shadow),inset_0_1px_0_rgb(255_255_255/0.12)] transition-colors hover:bg-primary-hover md:h-[38px] md:rounded-[9px] md:text-sm"
         >
           <SquarePen className="h-4 w-4" />
-          <span className="flex-1 text-left">Compose</span>
+          <span className="flex-1 text-left">写信</span>
           <span className="hidden h-[18px] w-[18px] place-items-center rounded bg-white/15 font-mono text-[11px] leading-none font-medium md:grid">C</span>
         </button>
       </div>
       <nav className="scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pt-1 pb-2">
         {multi ? (
           <>
-            <Group title="All inboxes" icon={<Layers />} tone="primary" open={!collapsed.all} onToggle={() => toggle('all')} unread={totalUnread}>
-              {item('all', 'inbox', 'Unified inbox', Inbox, { count: totalUnread, strong: true })}
+            <Group title="全部邮箱" icon={<Layers />} tone="primary" open={!collapsed.all} onToggle={() => toggle('all')} unread={totalUnread}>
+              {item('all', 'inbox', '统一收件箱', Inbox, { count: totalUnread, strong: true })}
               {FOLDERS.slice(1).map((f) => item('all', f.view, f.label, f.Icon, { count: f.view === 'drafts' ? totalDrafts : undefined }))}
             </Group>
             {mailboxes.map((m) => {
@@ -185,7 +200,13 @@ export function MailSidebar({
                   open={!collapsed[key]}
                   onToggle={() => toggle(key)}
                   unread={m.unread.inbox}
-                  badge={m.kind === 'shared' ? <span className="shrink-0 rounded-[5px] bg-surface-2 px-1.5 py-px text-[10.5px] font-medium text-faint">Shared</span> : undefined}
+                  badge={
+                    m.isExternal ? (
+                      <span className="shrink-0 rounded-[5px] bg-surface-2 px-1.5 py-px text-[10.5px] font-medium text-faint">外部</span>
+                    ) : m.kind === 'shared' ? (
+                      <span className="shrink-0 rounded-[5px] bg-surface-2 px-1.5 py-px text-[10.5px] font-medium text-faint">共享</span>
+                    ) : undefined
+                  }
                 >
                   {folders(m, key)}
                 </Group>
@@ -197,17 +218,17 @@ export function MailSidebar({
             <div key={m.id} className="flex shrink-0 flex-col gap-px">
               <div className="mt-1 flex h-7 shrink-0 items-center gap-1.5 truncate px-2 text-[11.5px] font-medium text-faint">
                 <span className="truncate">{m.address}</span>
-                {m.kind === 'shared' && <UsersRound className="h-3 w-3 shrink-0" aria-label="Shared inbox" />}
+                {m.kind === 'shared' && <UsersRound className="h-3 w-3 shrink-0" aria-label="共享邮箱" />}
               </div>
               {folders(m, 'all')}
             </div>
           ))
         )}
-        {mailboxes.length === 0 && <div className="px-3 text-[13px] text-muted">You don't have access to any inbox yet. Ask an admin to add you to one.</div>}
+        {mailboxes.length === 0 && <div className="px-3 text-[13px] text-muted">你还没有任何邮箱的访问权限，请联系管理员为你添加。</div>}
       </nav>
       <div className="hidden border-t border-border p-2 md:block">
         <NavLink to="/settings" onClick={onNavigate} className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
-          <Settings className="h-[15px] w-[15px] text-faint" /> Settings
+          <Settings className="h-[15px] w-[15px] text-faint" /> 设置
         </NavLink>
       </div>
       <div className="flex items-center gap-2.5 border-t border-border px-3 pt-2.5 pb-[max(env(safe-area-inset-bottom),12px)] md:hidden">
@@ -216,7 +237,7 @@ export function MailSidebar({
           <div className="truncate text-[13.5px] font-semibold">{user?.name}</div>
           <div className="truncate text-xs text-muted">{user?.email}</div>
         </div>
-        <NavLink to="/settings" onClick={onNavigate} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label="Settings">
+        <NavLink to="/settings" onClick={onNavigate} className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2" aria-label="设置">
           <Settings className="h-[18px] w-[18px]" />
         </NavLink>
       </div>

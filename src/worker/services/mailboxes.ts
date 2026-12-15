@@ -12,11 +12,19 @@ export interface MailboxRow {
   address: string;
   display_name: string;
   kind: 'personal' | 'shared';
+  is_mcp: number;
+  is_external: number;
   signature: string;
   auto_reply: string | null;
   forward_to: string;
   state: number;
   created_at: number;
+}
+
+export type MailboxKind = 'personal' | 'shared' | 'mcp';
+
+export function resolveMailboxKind(row: Pick<MailboxRow, 'kind' | 'is_mcp'>): MailboxKind {
+  return row.is_mcp ? 'mcp' : row.kind;
 }
 
 export interface AutoReply {
@@ -51,16 +59,18 @@ export async function assertAddressFree(db: D1Database, address: string): Promis
 // Statements that create a mailbox with its primary address; run them in one batch.
 export function mailboxStatements(
   db: D1Database,
-  input: { id?: number; domainId: number; address: string; displayName: string; kind?: 'personal' | 'shared' },
+  input: { id?: number; domainId: number; address: string; displayName: string; kind?: MailboxKind },
 ): { mailboxId: number; statements: D1PreparedStatement[] } {
   const mailboxId = input.id ?? newId();
   const now = Date.now();
+  const isMcp = input.kind === 'mcp' ? 1 : 0;
+  const dbKind: 'personal' | 'shared' = input.kind === 'personal' ? 'personal' : 'shared';
   return {
     mailboxId,
     statements: [
       db
-        .prepare('INSERT INTO mailboxes (id, domain_id, address, display_name, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind(mailboxId, input.domainId, input.address, input.displayName, input.kind ?? 'personal', now),
+        .prepare('INSERT INTO mailboxes (id, domain_id, address, display_name, kind, is_mcp, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(mailboxId, input.domainId, input.address, input.displayName, dbKind, isMcp, now),
       db
         .prepare('INSERT INTO addresses (id, address, domain_id, mailbox_id, is_primary, created_at) VALUES (?, ?, ?, ?, 1, ?)')
         .bind(newId(), input.address, input.domainId, mailboxId, now),
@@ -84,7 +94,7 @@ export interface MailboxSummary {
   id: number;
   address: string;
   displayName: string;
-  kind: 'personal' | 'shared';
+  kind: MailboxKind;
   domainId: number;
   aliases: { id: number; address: string }[];
   members: { userId: number; name: string; email: string; canSend: boolean }[];
@@ -94,8 +104,12 @@ export interface MailboxSummary {
   createdAt: number;
 }
 
+export function ensureExternalDomain(db: D1Database): D1PreparedStatement {
+  return db.prepare("INSERT OR IGNORE INTO domains (id, name, zone_id, status, created_at) VALUES (0, 'external.invalid', 'external', 'disabled', 0)");
+}
+
 export async function listMailboxesAdmin(db: D1Database): Promise<MailboxSummary[]> {
-  const boxes = await all<MailboxRow>(db, 'SELECT * FROM mailboxes ORDER BY address');
+  const boxes = await all<MailboxRow>(db, 'SELECT * FROM mailboxes WHERE is_external = 0 ORDER BY address');
   if (!boxes.length) return [];
   const [aliases, members, counts, catchAll] = await Promise.all([
     all<{ id: number; address: string; mailbox_id: number }>(db, 'SELECT id, address, mailbox_id FROM addresses WHERE is_primary = 0 ORDER BY address'),
@@ -116,7 +130,7 @@ export async function listMailboxesAdmin(db: D1Database): Promise<MailboxSummary
       id: b.id,
       address: b.address,
       displayName: b.display_name,
-      kind: b.kind,
+      kind: resolveMailboxKind(b),
       domainId: b.domain_id,
       aliases: aliases.filter((a) => a.mailbox_id === b.id).map((a) => ({ id: a.id, address: a.address })),
       members: members.filter((m) => m.mailbox_id === b.id).map((m) => ({ userId: m.user_id, name: m.name, email: m.email, canSend: !!m.can_send })),
@@ -130,7 +144,7 @@ export async function listMailboxesAdmin(db: D1Database): Promise<MailboxSummary
 
 export async function createMailbox(
   db: D1Database,
-  input: { localPart: string; domainId: number; displayName: string; kind: 'personal' | 'shared'; members: { userId: number; canSend: boolean }[] },
+  input: { localPart: string; domainId: number; displayName: string; kind: MailboxKind; members: { userId: number; canSend: boolean }[] },
 ): Promise<number> {
   const domain = await first<{ id: number; name: string }>(db, 'SELECT id, name FROM domains WHERE id = ?', input.domainId);
   if (!domain) throw notFound('Domain not found.');
@@ -180,14 +194,17 @@ export async function setMembers(db: D1Database, mailboxId: number, members: { u
 export async function updateMailbox(
   db: D1Database,
   id: number,
-  patch: { displayName?: string; kind?: 'personal' | 'shared'; signature?: string; autoReply?: AutoReply | null; forwardTo?: string[] },
+  patch: { displayName?: string; kind?: MailboxKind; signature?: string; autoReply?: AutoReply | null; forwardTo?: string[] },
 ): Promise<void> {
   const m = await getMailbox(db, id);
+  const nextIsMcp = patch.kind === undefined ? m.is_mcp : patch.kind === 'mcp' ? 1 : 0;
+  const nextDbKind = patch.kind === undefined ? m.kind : patch.kind === 'personal' ? 'personal' : 'shared';
   await run(
     db,
-    'UPDATE mailboxes SET display_name = ?, kind = ?, signature = ?, auto_reply = ?, forward_to = ? WHERE id = ?',
+    'UPDATE mailboxes SET display_name = ?, kind = ?, is_mcp = ?, signature = ?, auto_reply = ?, forward_to = ? WHERE id = ?',
     patch.displayName?.trim() ?? m.display_name,
-    patch.kind ?? m.kind,
+    nextDbKind,
+    nextIsMcp,
     patch.signature === undefined ? m.signature : await sanitizeSignature(patch.signature),
     patch.autoReply === undefined ? m.auto_reply : patch.autoReply ? JSON.stringify(patch.autoReply) : null,
     patch.forwardTo === undefined ? m.forward_to : JSON.stringify(patch.forwardTo),

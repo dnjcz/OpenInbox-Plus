@@ -24,10 +24,10 @@ import { parseJson } from '../lib/json';
 import { newId } from '../lib/ids';
 
 export const DOMAIN_STEPS = [
-  { id: 'routing', label: 'Turn on Email Routing' },
-  { id: 'catchall', label: 'Route all mail for the domain to OpenInbox' },
-  { id: 'dmarc', label: 'Add a DMARC record' },
-  { id: 'verify', label: 'Check that mail can arrive' },
+  { id: 'routing', label: '开启 Email Routing（邮件路由）' },
+  { id: 'catchall', label: '将该域名的所有邮件转交给 OpenInbox' },
+  { id: 'dmarc', label: '添加 DMARC 记录' },
+  { id: 'verify', label: '检查邮件能否正常送达' },
 ] as const;
 
 export type StepId = (typeof DOMAIN_STEPS)[number]['id'];
@@ -61,19 +61,19 @@ const CF_MX = /\.mx\.cloudflare\.net\.?$/i;
 
 export async function getDomain(db: D1Database, id: number): Promise<DomainRow> {
   const d = await first<DomainRow>(db, 'SELECT * FROM domains WHERE id = ?', id);
-  if (!d) throw notFound('Domain not found.');
+  if (!d) throw notFound('未找到该域名。');
   return d;
 }
 
 export async function requireCf(env: Env, settings: AppSettings): Promise<Cloudflare> {
   const cf = await cfFromEnv(env, settings);
-  if (!cf) throw new HttpError(409, 'no_cf_token', 'Connect a Cloudflare API token first (Integrations > Cloudflare).');
+  if (!cf) throw new HttpError(409, 'no_cf_token', '请先连接 Cloudflare API 令牌（集成服务 > Cloudflare）。');
   return cf;
 }
 
 export function requireWorker(settings: AppSettings): { accountId: string; workerName: string } {
   if (!settings.cfAccountId || !settings.cfWorkerName) {
-    throw new HttpError(409, 'worker_unknown', 'OpenInbox has not identified its Worker yet. Open the setup page from the workers.dev address.');
+    throw new HttpError(409, 'worker_unknown', 'OpenInbox 尚未识别出自己的 Worker，请通过 workers.dev 地址打开初始化页面。');
   }
   return { accountId: settings.cfAccountId, workerName: settings.cfWorkerName };
 }
@@ -162,7 +162,7 @@ async function stepRouting(cf: Cloudflare, d: DomainRow, state: SetupState): Pro
   if (foreign.length) {
     if (!state.replaceMx) {
       throw badRequest(
-        `${d.name} already receives mail at ${foreign.map((r) => r.content).join(', ')}. Confirm replacing these MX records to continue.`,
+        `${d.name} 当前已在 ${foreign.map((r) => r.content).join(', ')} 收信，请确认替换这些 MX 记录后再继续。`,
         'mx_conflict',
       );
     }
@@ -171,25 +171,25 @@ async function stepRouting(cf: Cloudflare, d: DomainRow, state: SetupState): Pro
   const current = await getRouting(cf, d.zone_id).catch(() => null);
   if (!current?.enabled) await enableRouting(cf, d.zone_id);
   const after = await getRouting(cf, d.zone_id);
-  if (!after.enabled) throw new Error(`Email Routing is still off (status: ${after.status}).`);
-  return foreign.length ? `Enabled; replaced ${foreign.length} old MX record(s).` : 'Enabled.';
+  if (!after.enabled) throw new Error(`Email Routing 仍未开启（状态：${after.status}）。`);
+  return foreign.length ? `已开启，并替换了 ${foreign.length} 条旧 MX 记录。` : '已开启。';
 }
 
 async function stepCatchAll(cf: Cloudflare, d: DomainRow, workerName: string): Promise<string> {
   const rule = await getCatchAll(cf, d.zone_id);
-  if (catchAllTargetsWorker(rule, workerName)) return 'Already routed to OpenInbox.';
+  if (catchAllTargetsWorker(rule, workerName)) return '已指向 OpenInbox。';
   await setCatchAllToWorker(cf, d.zone_id, workerName);
-  return `All mail for ${d.name} now goes to the ${workerName} Worker.`;
+  return `${d.name} 的所有邮件现已转交给 ${workerName} Worker。`;
 }
 
 async function stepDmarc(cf: Cloudflare, d: DomainRow): Promise<string> {
   const existing = await listRecords(cf, d.zone_id);
   const actions = planRecords(d.name, existing, [{ type: 'TXT', name: '_dmarc', content: 'v=DMARC1; p=none', purpose: 'dmarc' }]);
-  if (actions.every((a) => a.op === 'noop')) return 'A DMARC record already exists; left unchanged.';
+  if (actions.every((a) => a.op === 'noop')) return '已存在 DMARC 记录，保持不变。';
   const results = await applyActions(cf, d.zone_id, actions);
   const failed = results.find((r) => !r.ok);
-  if (failed) throw new Error(failed.message ?? 'Could not write the DMARC record.');
-  return 'Added v=DMARC1; p=none.';
+  if (failed) throw new Error(failed.message ?? '无法写入 DMARC 记录。');
+  return '已添加 v=DMARC1; p=none。';
 }
 
 // For a while after Email Routing is turned on, Cloudflare reports a status such as
@@ -201,15 +201,15 @@ async function stepVerify(cf: Cloudflare, d: DomainRow, workerName: string): Pro
   const routing = await getRouting(cf, d.zone_id);
   if (routing.status !== 'ready') {
     const problems = await routingDnsProblems(cf, d.zone_id);
-    if (!problems.length) throw new RoutingSettling(`Cloudflare is still finishing Email Routing (status "${routing.status}"). This can take a minute.`);
-    throw new Error(`Email Routing status is "${routing.status}". ${problems.join('. ')}`.trim());
+    if (!problems.length) throw new RoutingSettling(`Cloudflare 仍在完成 Email Routing 的配置（状态：“${routing.status}”），可能需要一分钟左右。`);
+    throw new Error(`Email Routing 状态为“${routing.status}”。${problems.join('；')}`.trim());
   }
   const rule = await getCatchAll(cf, d.zone_id);
-  if (!catchAllTargetsWorker(rule, workerName)) throw new Error('The catch-all rule does not point at OpenInbox.');
+  if (!catchAllTargetsWorker(rule, workerName)) throw new Error('全域接收（Catch-all）规则没有指向 OpenInbox。');
   const conflicts = conflictingRules(await listRules(cf, d.zone_id), workerName);
   return conflicts.length
-    ? `Ready. Note: ${conflicts.map((c) => c.address).join(', ')} have their own routing rules and bypass OpenInbox.`
-    : 'Ready to receive mail.';
+    ? `已就绪。注意：${conflicts.map((c) => c.address).join(', ')} 设置了独立的路由规则，会绕过 OpenInbox。`
+    : '已就绪，可以收信。';
 }
 
 export async function runDomainStep(env: Env, settings: AppSettings, domainId: number, stepId?: StepId) {
@@ -237,7 +237,7 @@ export async function runDomainStep(env: Env, settings: AppSettings, domainId: n
     }
     const message =
       e instanceof CfError && e.isAuth
-        ? `Cloudflare refused this: the token needs ${STEP_PERMISSION[step]}. Edit the token in Cloudflare, then retry.`
+        ? `Cloudflare 拒绝了该操作：令牌需要 ${STEP_PERMISSION[step]} 权限。请在 Cloudflare 中修改令牌后重试。`
         : e instanceof Error
           ? e.message
           : String(e);
@@ -282,10 +282,10 @@ export async function checkDomainHealth(env: Env, settings: AppSettings, domainI
   const mx = at(d.name).filter((r) => r.type === 'MX');
   items.push(
     !mx.length
-      ? { key: 'mx', label: 'MX records', status: 'error', detail: 'No MX records: mail cannot arrive.' }
+      ? { key: 'mx', label: 'MX 记录', status: 'error', detail: '没有 MX 记录，邮件无法送达。' }
       : mx.every((r) => CF_MX.test(r.content))
-        ? { key: 'mx', label: 'MX records', status: 'ok', detail: `${mx.length} Cloudflare MX records.` }
-        : { key: 'mx', label: 'MX records', status: 'error', detail: `Some MX records point elsewhere: ${mx.filter((r) => !CF_MX.test(r.content)).map((r) => r.content).join(', ')}` },
+        ? { key: 'mx', label: 'MX 记录', status: 'ok', detail: `${mx.length} 条 Cloudflare MX 记录。` }
+        : { key: 'mx', label: 'MX 记录', status: 'error', detail: `部分 MX 记录指向了其他服务器：${mx.filter((r) => !CF_MX.test(r.content)).map((r) => r.content).join(', ')}` },
   );
 
   let routingOk = false;
@@ -294,26 +294,26 @@ export async function checkDomainHealth(env: Env, settings: AppSettings, domainI
     routingOk = routing.enabled && routing.status === 'ready';
     items.push({
       key: 'routing',
-      label: 'Email Routing',
+      label: 'Email Routing（邮件路由）',
       status: routingOk ? 'ok' : 'error',
-      detail: routingOk ? 'Enabled and ready.' : `Status: ${routing.enabled ? routing.status : 'disabled'}.`,
+      detail: routingOk ? '已开启并就绪。' : `状态：${routing.enabled ? routing.status : '未开启'}。`,
     });
     const rule = await getCatchAll(cf, d.zone_id);
     const toUs = catchAllTargetsWorker(rule, workerName);
     items.push({
       key: 'catchall',
-      label: 'Catch-all rule',
+      label: '全域接收（Catch-all）规则',
       status: toUs ? 'ok' : 'error',
-      detail: toUs ? `Routes to the ${workerName} Worker.` : 'Does not route to OpenInbox.',
+      detail: toUs ? `已转交给 ${workerName} Worker。` : '没有转交给 OpenInbox。',
     });
   } catch (e) {
-    items.push({ key: 'routing', label: 'Email Routing', status: 'error', detail: e instanceof Error ? e.message : String(e) });
+    items.push({ key: 'routing', label: 'Email Routing（邮件路由）', status: 'error', detail: e instanceof Error ? e.message : String(e) });
   }
 
   const spf = at(d.name).filter((r) => r.type === 'TXT' && isSpf(r.content));
   const providerIncludes = await providerSpfIncludes(env.DB, d.id);
-  if (!spf.length) items.push({ key: 'spf', label: 'SPF', status: 'error', detail: 'No SPF record at the domain.' });
-  else if (spf.length > 1) items.push({ key: 'spf', label: 'SPF', status: 'error', detail: `${spf.length} SPF records: receivers treat this as an error. Repair merges them.` });
+  if (!spf.length) items.push({ key: 'spf', label: 'SPF', status: 'error', detail: '域名下没有 SPF 记录。' });
+  else if (spf.length > 1) items.push({ key: 'spf', label: 'SPF', status: 'error', detail: `存在 ${spf.length} 条 SPF 记录，收件方会判定为错误。点击“修复”可自动合并。` });
   else {
     const content = unquoteTxt(spf[0].content);
     const includes = spfIncludes(content);
@@ -321,9 +321,9 @@ export async function checkDomainHealth(env: Env, settings: AppSettings, domainI
     const lookups = spfLookupCount(content);
     items.push(
       missing.length
-        ? { key: 'spf', label: 'SPF', status: 'warn', detail: `Missing include:${missing.join(', include:')}.` }
+        ? { key: 'spf', label: 'SPF', status: 'warn', detail: `缺少 include:${missing.join(', include:')}。` }
         : lookups > 10
-          ? { key: 'spf', label: 'SPF', status: 'warn', detail: `${lookups} DNS lookups; SPF allows 10.` }
+          ? { key: 'spf', label: 'SPF', status: 'warn', detail: `需要 ${lookups} 次 DNS 查询，SPF 最多允许 10 次。` }
           : { key: 'spf', label: 'SPF', status: 'ok', detail: content },
     );
   }
@@ -331,16 +331,16 @@ export async function checkDomainHealth(env: Env, settings: AppSettings, domainI
   const dkim = at(`cf2024-1._domainkey.${d.name}`).length > 0;
   items.push({
     key: 'dkim',
-    label: 'DKIM (Cloudflare)',
+    label: 'DKIM（Cloudflare）',
     status: dkim ? 'ok' : 'warn',
-    detail: dkim ? 'cf2024-1._domainkey is published.' : 'Cloudflare DKIM key not found; Email Routing adds it when enabled.',
+    detail: dkim ? '已发布 cf2024-1._domainkey。' : '未找到 Cloudflare DKIM 密钥，开启 Email Routing 后会自动添加。',
   });
 
   const dmarc = at(`_dmarc.${d.name}`).find((r) => r.type === 'TXT' && /^v=DMARC1/i.test(unquoteTxt(r.content)));
   items.push(
     dmarc
       ? { key: 'dmarc', label: 'DMARC', status: 'ok', detail: unquoteTxt(dmarc.content) }
-      : { key: 'dmarc', label: 'DMARC', status: 'warn', detail: 'No DMARC record. Repair adds v=DMARC1; p=none.' },
+      : { key: 'dmarc', label: 'DMARC', status: 'warn', detail: '没有 DMARC 记录。点击“修复”会添加 v=DMARC1; p=none。' },
   );
 
   const providers = await all<{ name: string; type: string; status: string; last_error: string | null }>(
@@ -351,9 +351,9 @@ export async function checkDomainHealth(env: Env, settings: AppSettings, domainI
   for (const p of providers) {
     items.push({
       key: `provider:${p.type}`,
-      label: `Sending (${p.name})`,
+      label: `发信（${p.name}）`,
       status: p.status === 'verified' ? 'ok' : p.status === 'failed' ? 'error' : 'warn',
-      detail: p.status === 'verified' ? 'Domain verified.' : p.last_error || 'Waiting for verification.',
+      detail: p.status === 'verified' ? '域名已验证。' : p.last_error || '等待验证。',
     });
   }
   if (!providers.length) {
@@ -362,8 +362,8 @@ export async function checkDomainHealth(env: Env, settings: AppSettings, domainI
     const noApi = (await all<{ name: string; type: string }>(env.DB, 'SELECT name, type FROM providers')).filter((p) => !PROVIDER_INFO[p.type as ProviderType].hasDomainApi);
     items.push(
       noApi.length
-        ? { key: 'provider', label: 'Sending', status: 'ok', detail: `Handled by ${noApi.map((p) => p.name).join(', ')}; no per-domain verification.` }
-        : { key: 'provider', label: 'Sending', status: 'warn', detail: 'No sending provider set up for this domain yet.' },
+        ? { key: 'provider', label: '发信', status: 'ok', detail: `由 ${noApi.map((p) => p.name).join(', ')} 负责发信，无需按域名验证。` }
+        : { key: 'provider', label: '发信', status: 'warn', detail: '该域名尚未配置发信服务。' },
     );
   }
 
@@ -392,10 +392,10 @@ export async function attachAppDomain(env: Env, settings: AppSettings, domainId:
   const cf = await requireCf(env, settings);
   const { accountId, workerName } = requireWorker(settings);
   const d = await getDomain(env.DB, domainId);
-  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(sub)) throw badRequest('Use letters, digits and dashes for the subdomain.');
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(sub)) throw badRequest('子域名只能使用字母、数字和连字符。');
   const hostname = `${sub.toLowerCase()}.${d.name}`;
   const existing = await cf.paginate<CfDnsRecord>(`/zones/${d.zone_id}/dns_records?name=${encodeURIComponent(hostname)}`, 50, 1);
-  if (existing.length) throw conflict(`${hostname} already has DNS records. Pick another subdomain or remove them first.`);
+  if (existing.length) throw conflict(`${hostname} 已存在 DNS 记录，请换一个子域名，或先删除这些记录。`);
   await attachCustomDomain(cf, accountId, d.zone_id, hostname, workerName);
   await run(env.DB, 'UPDATE domains SET app_hostname = ? WHERE id = ?', hostname, d.id);
   return hostname;
@@ -404,7 +404,7 @@ export async function attachAppDomain(env: Env, settings: AppSettings, domainId:
 export async function deleteDomain(env: Env, settings: AppSettings, domainId: number): Promise<void> {
   const d = await getDomain(env.DB, domainId);
   const used = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) AS n FROM mailboxes WHERE domain_id = ?', d.id);
-  if (used && used.n > 0) throw conflict('Delete or move the mailboxes on this domain first.');
+  if (used && used.n > 0) throw conflict('请先删除或迁移该域名下的邮箱。');
   const cf = await cfFromEnv(env, settings);
   if (cf && settings.cfWorkerName) {
     try {

@@ -135,7 +135,7 @@ export function Avatar({ name, address, size = 32, logo }: { name: string; addre
       <img
         src={logo}
         alt=""
-        title={`Logo published by ${domain}`}
+        title={`由 ${domain} 发布的徽标`}
         onError={() => setBroken(true)}
         className="shrink-0 rounded-full border border-border bg-white object-contain"
         style={{ width: size, height: size }}
@@ -159,7 +159,7 @@ export function Avatar({ name, address, size = 32, logo }: { name: string; addre
   );
 }
 
-export function CopyButton({ text, label = 'Copy', className }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = '复制', className }: { text: string; label?: string; className?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -176,7 +176,7 @@ export function CopyButton({ text, label = 'Copy', className }: { text: string; 
       }}
     >
       {done ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {done ? 'Copied' : label}
+      {done ? '已复制' : label}
     </button>
   );
 }

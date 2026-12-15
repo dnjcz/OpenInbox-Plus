@@ -15,7 +15,7 @@ export function passwordScore(p: string): number {
 
 export function PasswordStrength({ password }: { password: string }) {
   const score = passwordScore(password);
-  const labels = ['Too short', 'Weak', 'Okay', 'Good', 'Strong'];
+  const labels = ['过短', '较弱', '一般', '良好', '极强'];
   const colors = ['bg-danger', 'bg-danger', 'bg-warning', 'bg-success', 'bg-success'];
   if (!password) return null;
   return (

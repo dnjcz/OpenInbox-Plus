@@ -25,11 +25,11 @@ export function DomainsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Domains"
-        description="Domains in your Cloudflare account that receive mail here. Everything is set up through the Cloudflare API, and you can re-run or repair setup from this page at any time."
+        title="域名管理"
+        description="通过 Cloudflare 账号接入在此接收邮件的域名。所有配置均通过 Cloudflare API 自动完成，您可随时在此页面重新执行配置或一键修复。"
         actions={
           <Button variant="primary" icon={<Plus className="h-[15px] w-[15px]" />} onClick={() => setAdding(true)}>
-            Add a domain
+            添加域名
           </Button>
         }
       />
@@ -37,14 +37,14 @@ export function DomainsPage() {
         <Card>
           <EmptyState
             icon={<Globe />}
-            title="No domains yet"
+            title="暂无域名"
             action={
               <Button variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAdding(true)}>
-                Add a domain
+                添加域名
               </Button>
             }
           >
-            Add a domain from your Cloudflare account to start receiving mail.
+            从您的 Cloudflare 账号添加域名以开始接收邮件。
           </EmptyState>
         </Card>
       ) : (
@@ -136,35 +136,35 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
           <div className="truncate text-[15px] font-semibold">{d.name}</div>
           <div className="mt-[3px] flex flex-wrap gap-x-3.5 gap-y-1 text-[12.5px] text-muted">
             <Status icon={d.status === 'active' ? <CircleCheck className="text-success" /> : d.status === 'error' ? <CircleX className="text-danger" /> : <CircleDashed className="text-warning" />}>
-              {d.status === 'active' ? 'Receiving mail' : d.status === 'error' ? 'Not receiving' : d.status === 'disabled' ? 'Disabled' : 'Receiving pending'}
+              {d.status === 'active' ? '正常收信' : d.status === 'error' ? '未收信' : d.status === 'disabled' ? '已停用' : '收信待就绪'}
             </Status>
             <Status icon={sendState === 'ok' ? <CircleCheck className="text-success" /> : sendState === 'pending' ? <CircleDashed className="text-warning" /> : <CircleX className="text-faint" />}>
-              {sendState === 'ok' ? 'Sending' : sendState === 'pending' ? 'Sending pending' : 'Not sending'}
+              {sendState === 'ok' ? '正常发信' : sendState === 'pending' ? '发信验证中' : '未开启发信'}
             </Status>
             {health && (
               <Status icon={!issues.length ? <CircleCheck className="text-success" /> : errors.length ? <CircleX className="text-danger" /> : <TriangleAlert className="text-warning" />}>
-                {!issues.length ? 'DNS records' : `${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`}
+                {!issues.length ? 'DNS 记录正常' : `${issues.length} 项异常`}
               </Status>
             )}
             <span>
-              {d.addresses} address{d.addresses === 1 ? '' : 'es'}
-              {d.healthCheckedAt ? ` · checked ${timeAgo(d.healthCheckedAt)}` : ''}
+              {d.addresses} 个邮箱地址
+              {d.healthCheckedAt ? ` · 检查于 ${timeAgo(d.healthCheckedAt)}` : ''}
             </span>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
           <Button size="xs" icon={<ListChecks />} onClick={() => setShowHealth((s) => !s)} className={cn(showHealth && 'bg-surface-2')}>
-            DNS records
+            DNS 记录
           </Button>
-          <Button size="xs" icon={<Wrench />} loading={busy === 'repair'} onClick={() => run('repair', () => post(`/admin/domains/${d.id}/repair`).then(onChanged), 'Repair finished')}>
-            Repair
+          <Button size="xs" icon={<Wrench />} loading={busy === 'repair'} onClick={() => run('repair', () => post(`/admin/domains/${d.id}/repair`).then(onChanged), '修复完成')}>
+            一键修复
           </Button>
-          <Menu trigger={({ onClick }) => <IconButton label="More" onClick={onClick} icon={<Ellipsis />} />}>
-            <MenuItem icon={<RefreshCw />} onClick={() => run('check', () => post(`/admin/domains/${d.id}/check`).then(onChanged), 'Checked')}>
-              Check health now
+          <Menu trigger={({ onClick }) => <IconButton label="更多" onClick={onClick} icon={<Ellipsis />} />}>
+            <MenuItem icon={<RefreshCw />} onClick={() => run('check', () => post(`/admin/domains/${d.id}/check`).then(onChanged), '健康检查已完成')}>
+              健康检查
             </MenuItem>
             <MenuItem icon={<Trash2 />} danger disabled={d.addresses > 0} onClick={() => setRemoving(true)}>
-              {d.addresses > 0 ? 'Remove (delete its inboxes first)' : 'Remove domain'}
+              {d.addresses > 0 ? '移除域名（请先删除其下邮箱）' : '移除域名'}
             </MenuItem>
           </Menu>
         </div>
@@ -175,10 +175,10 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
           <div className="flex items-start gap-2.5 text-[12.5px]">
             <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" />
             <span className="flex-1">
-              <b className="font-semibold">Setup isn't finished.</b> You can re-run or repair setup from this page at any time.
+              <b className="font-semibold">配置未完成。</b> 您可随时在此页面重新执行配置或一键修复。
             </span>
             <Button size="xs" variant="primary" icon={<RotateCw />} loading={running} onClick={finish}>
-              Re-run setup
+              重新执行配置
             </Button>
           </div>
           <div className="rounded-lg bg-surface px-3.5 py-3">
@@ -201,9 +201,9 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
             ))
           ) : (
             <div className="flex items-center justify-between gap-3 px-3.5 py-3 text-[13px] text-muted">
-              Not checked yet.
+              尚未执行检查。
               <Button size="xs" loading={busy === 'check'} onClick={() => run('check', () => post(`/admin/domains/${d.id}/check`).then(onChanged))}>
-                Check now
+                立即检查
               </Button>
             </div>
           )}
@@ -211,9 +211,9 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
       )}
 
       <div className="grid gap-x-6 gap-y-[18px] border-t border-border px-5 pt-[18px] pb-5 md:grid-cols-2">
-        <Field label="Send through" hint="Others are used as fallbacks when it reaches its limit.">
-          <Select value={d.providerId ?? ''} onChange={(e) => run('provider', () => patch(`/admin/domains/${d.id}`, { providerId: e.target.value ? Number(e.target.value) : null }).then(onChanged), 'Saved')}>
-            <option value="">The default provider</option>
+        <Field label="发信通道" hint="达到发信上限时，将自动按优先级顺序回退至其他服务。">
+          <Select value={d.providerId ?? ''} onChange={(e) => run('provider', () => patch(`/admin/domains/${d.id}`, { providerId: e.target.value ? Number(e.target.value) : null }).then(onChanged), '已保存')}>
+            <option value="">使用默认发信服务</option>
             {providers.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -221,20 +221,20 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
             ))}
           </Select>
         </Field>
-        <Field label="Catch-all" hint="Mail to addresses that don't exist goes here instead of being rejected. Catch-alls attract spam.">
+        <Field label="全域接收 (Catch-all)" hint="发往不存在地址的邮件将投递至此邮箱而非拒收。注意：开启全域接收容易吸引垃圾邮件。">
           <Select
             value={d.catchAllMailboxId ?? ''}
-            onChange={(e) => run('catchall', () => patch(`/admin/domains/${d.id}`, { catchAllMailboxId: e.target.value ? Number(e.target.value) : null }).then(onChanged), 'Catch-all updated')}
+            onChange={(e) => run('catchall', () => patch(`/admin/domains/${d.id}`, { catchAllMailboxId: e.target.value ? Number(e.target.value) : null }).then(onChanged), '全域接收已更新')}
           >
-            <option value="">Off: reject unknown addresses</option>
+            <option value="">关闭：拒收未知地址邮件</option>
             {mailboxes.map((m) => (
               <option key={m.id} value={m.id}>
-                Deliver to {m.address}
+                投递至 {m.address}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Use your own address for the web app" hint="Cloudflare creates the DNS record and certificate. The workers.dev address keeps working.">
+        <Field label="自定义面板域名" hint="Cloudflare 将自动创建 DNS 记录与 SSL 证书，原有的 workers.dev 地址仍可继续访问。">
           {d.appHostname ? (
             <div className="flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-[13px]">
               <a href={`https://${d.appHostname}`} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-center gap-1.5 truncate hover:underline">
@@ -243,26 +243,26 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
               </a>
               <span className="flex items-center gap-[5px] text-xs font-medium text-success">
                 <Lock className="h-3 w-3" />
-                Active
+                已生效
               </span>
             </div>
           ) : (
             <div>
               <Button size="sm" onClick={() => setAppDomain(true)}>
-                Use mail.{d.name}
+                使用 mail.{d.name}
               </Button>
             </div>
           )}
         </Field>
-        <Field label="Sender logo" hint="Shown next to your mail in mail apps that support BIMI.">
+        <Field label="发件人徽标 (BIMI)" hint="在支持 BIMI 的邮件客户端中，在您的邮件旁展示品牌徽标。">
           <div className="flex items-center gap-2.5">
             {d.logoUpdatedAt && <img src={`/api/bimi/${d.name}/logo-${d.logoUpdatedAt}.svg`} alt="" className="h-9 w-9 rounded-md border border-border bg-white object-contain" />}
             <Button size="sm" icon={d.logoUpdatedAt ? undefined : <ImageUp />} onClick={() => setLogoOpen(true)}>
-              {d.logoUpdatedAt ? 'Change' : 'Add a logo'}
+              {d.logoUpdatedAt ? '更换徽标' : '添加徽标'}
             </Button>
           </div>
         </Field>
-        <Field label="Addresses that bypass OpenInbox" hint="Mail to these keeps going to its existing Email Routing rule.">
+        <Field label="绕过 OpenInbox 的地址" hint="发往这些地址的邮件将继续遵循现有的 Email Routing 转发规则。">
           {health?.conflicts?.length ? (
             <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-border px-2 py-[5px]">
               {health.conflicts.map((c) => (
@@ -270,10 +270,10 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
                   {c.address}
                   <button
                     type="button"
-                    aria-label={`Send ${c.address} to OpenInbox`}
-                    title="Disable this rule so mail comes to OpenInbox"
+                    aria-label={`将 ${c.address} 路由至 OpenInbox`}
+                    title="停用此规则，使邮件投递至 OpenInbox"
                     className="grid h-4 w-4 place-items-center rounded text-faint hover:text-fg"
-                    onClick={() => run('rule', () => post(`/admin/domains/${d.id}/disable-rule`, { address: c.address }).then(() => post(`/admin/domains/${d.id}/check`)).then(onChanged), 'Rule disabled')}
+                    onClick={() => run('rule', () => post(`/admin/domains/${d.id}/disable-rule`, { address: c.address }).then(() => post(`/admin/domains/${d.id}/check`)).then(onChanged), '规则已停用')}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -281,7 +281,7 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
               ))}
             </div>
           ) : (
-            <div className="flex h-9 items-center rounded-lg border border-dashed border-border px-3 text-[13px] text-faint">None</div>
+            <div className="flex h-9 items-center rounded-lg border border-dashed border-border px-3 text-[13px] text-faint">无</div>
           )}
         </Field>
       </div>
@@ -309,8 +309,8 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
         danger
         icon={<Trash2 />}
         onClose={() => setRemoving(false)}
-        title={`Remove ${d.name}?`}
-        confirmLabel="Remove domain"
+        title={`移除 ${d.name}？`}
+        confirmLabel="移除域名"
         loading={busy === 'remove'}
         onConfirm={() =>
           run(
@@ -320,11 +320,11 @@ function DomainCard({ domain: d, mailboxes, providers, onChanged }: { domain: Do
                 setRemoving(false);
                 onChanged();
               }),
-            'Domain removed',
+            '域名已移除',
           )
         }
       >
-        OpenInbox turns off its catch-all rule for this domain. Email Routing and DNS records stay as they are.
+        OpenInbox 将关闭该域名的全域接收路由规则，原有的 Email Routing 与 DNS 记录将保持不变。
       </ConfirmDialog>
     </Card>
   );
@@ -358,7 +358,7 @@ function SenderLogoDialog({ domain, onClose }: { domain: DomainInfo; onClose: ()
         setEnforcing(false);
         await refresh();
       },
-      'DMARC enforced',
+      '已开启 DMARC 强制策略',
     );
   // Only when this page itself is served over HTTPS: that address is known to work.
   const httpsOrigin = location.protocol === 'https:' ? location.origin : null;
@@ -370,7 +370,7 @@ function SenderLogoDialog({ domain, onClose }: { domain: DomainInfo; onClose: ()
         if (s?.logo) await rewriteRecord();
         await refresh();
       },
-      `App address set to ${httpsOrigin}`,
+      `面板地址已设为 ${httpsOrigin}`,
     );
   const hasCert = cert === undefined ? !!s?.logo?.certificateUrl : !!cert;
 
@@ -408,20 +408,20 @@ function SenderLogoDialog({ domain, onClose }: { domain: DomainInfo; onClose: ()
     <Dialog
       open
       onClose={onClose}
-      title={`Sender logo for ${domain.name}`}
-      description="Mail apps that support BIMI, such as Yahoo Mail, show this logo next to your mail once they trust your domain's sending. Gmail and Apple Mail also require a mark certificate (VMC or CMC) from a certificate authority."
+      title={`${domain.name} 的发件人徽标 (BIMI)`}
+      description="支持 BIMI 的邮件客户端（如 Yahoo Mail）在信任您域名的发信认证后，会在邮件旁展示此徽标。Gmail 和 Apple Mail 还要求提供由证书颁发机构签发的商标证书（VMC 或 CMC）。"
       footerStart={
         s?.logo ? (
-          <Button variant="ghost" icon={<Trash2 />} loading={busy === 'remove'} onClick={() => run('remove', () => del(`/admin/domains/${domain.id}/logo`).then(onClose), 'Logo removed')}>
-            Remove
+          <Button variant="ghost" icon={<Trash2 />} loading={busy === 'remove'} onClick={() => run('remove', () => del(`/admin/domains/${domain.id}/logo`).then(onClose), '徽标已移除')}>
+            移除
           </Button>
         ) : undefined
       }
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>取消</Button>
           <Button variant="primary" loading={busy === 'save'} disabled={!svg && cert === undefined} onClick={save}>
-            Save
+            保存
           </Button>
         </>
       }
@@ -434,14 +434,14 @@ function SenderLogoDialog({ domain, onClose }: { domain: DomainInfo; onClose: ()
           {error && <Alert tone="danger">{error}</Alert>}
           <div className="flex items-center gap-3.5">
             <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-white">
-              {preview ? <img src={preview} alt="Logo preview" className="h-full w-full object-contain" /> : <ImageUp className="h-5 w-5 text-faint" />}
+              {preview ? <img src={preview} alt="徽标预览" className="h-full w-full object-contain" /> : <ImageUp className="h-5 w-5 text-faint" />}
             </div>
             <div className="min-w-0 flex-1 text-[12.5px] text-muted">
-              A square SVG in the <b className="font-medium text-fg">SVG Tiny PS</b> profile, under 32 KB, with a title. Most design tools export plain SVG; convert it with a BIMI SVG converter first.
+              需为符合 <b className="font-medium text-fg">SVG Tiny PS</b> 规范的正方形 SVG 文件，大小不超过 32 KB 且包含 title 标签。大多数设计工具导出的是普通 SVG，请先使用 BIMI SVG 转换工具进行转换。
               {svg && <div className="mt-1 truncate text-fg">{svg.name}</div>}
             </div>
             <Button size="sm" onClick={() => svgInput.current?.click()}>
-              {preview ? 'Replace' : 'Choose SVG'}
+              {preview ? '更换文件' : '选择 SVG'}
             </Button>
             <input ref={svgInput} type="file" accept=".svg,image/svg+xml" className="hidden" onChange={(e) => pickSvg(e.target.files?.[0])} />
           </div>
@@ -452,23 +452,23 @@ function SenderLogoDialog({ domain, onClose }: { domain: DomainInfo; onClose: ()
               if (logoUrl.trim()) loadUrl();
             }}
           >
-            <Input type="url" aria-label="Logo address" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="Or load it from an address: https://example.com/logo.svg" className="flex-1" />
+            <Input type="url" aria-label="徽标链接" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="或从网址加载：https://example.com/logo.svg" className="flex-1" />
             <Button size="sm" type="submit" loading={busy === 'url'} disabled={!logoUrl.trim()}>
-              Load
+              加载
             </Button>
           </form>
           <div className="flex items-center gap-3 rounded-lg border border-border px-3.5 py-2.5 text-[12.5px]">
             <span className="min-w-0 flex-1 text-muted">
-              <b className="font-medium text-fg">Mark certificate</b> (optional): the .pem file of your VMC or CMC.
-              {hasCert && <span className="ml-1 text-fg">{cert ? cert.name : 'On file.'}</span>}
+              <b className="font-medium text-fg">商标证书</b>（可选）：VMC 或 CMC 的 .pem 证书文件。
+              {hasCert && <span className="ml-1 text-fg">{cert ? cert.name : '已上传。'}</span>}
             </span>
             {hasCert && (
               <Button size="xs" variant="ghost" onClick={() => setCert(null)}>
-                Remove
+                移除
               </Button>
             )}
             <Button size="xs" onClick={() => certInput.current?.click()}>
-              {hasCert ? 'Replace' : 'Add'}
+              {hasCert ? '更换' : '添加'}
             </Button>
             <input
               ref={certInput}
@@ -485,34 +485,34 @@ function SenderLogoDialog({ domain, onClose }: { domain: DomainInfo; onClose: ()
             <div className="overflow-hidden rounded-lg border border-border">
               <LogoCheck
                 ok={s.dmarc.enforced}
-                label={s.dmarc.enforced ? 'DMARC is enforced' : "DMARC isn't enforced"}
+                label={s.dmarc.enforced ? '已开启 DMARC 强制策略' : '未开启 DMARC 强制策略'}
                 action={
                   !s.dmarc.enforced &&
                   !enforcing && (
                     <Button size="xs" icon={<Wrench />} onClick={() => setEnforcing(true)}>
-                      Fix
+                      修复
                     </Button>
                   )
                 }
               >
                 {s.dmarc.enforced
                   ? s.dmarc.record
-                  : `Mail apps show the logo only under p=quarantine or p=reject. ${s.dmarc.record ? `It is ${s.dmarc.record}.` : 'There is no DMARC record.'}`}
+                  : `邮件客户端仅在 p=quarantine 或 p=reject 策略下展示徽标。${s.dmarc.record ? `当前记录为 ${s.dmarc.record}。` : '当前未配置 DMARC 记录。'}`}
                 {enforcing && s.dmarc.fix && (
                   <div className="mt-2 flex flex-col gap-2 rounded-md border border-border bg-surface-2 p-2.5">
                     <div>
-                      _dmarc.{domain.name} becomes <span className="font-mono text-fg">{s.dmarc.fix}</span>
+                      _dmarc.{domain.name} 将更新为 <span className="font-mono text-fg">{s.dmarc.fix}</span>
                     </div>
                     <div>
-                      Mail that fails DMARC then goes to spam. First check that everything sending as {domain.name} passes it: OpenInbox&apos;s providers and any other service, such as a newsletter tool.
-                      {s.dmarc.record && /rua=/i.test(s.dmarc.record) ? ' The DMARC reports your record already asks for show which mail passes.' : ''}
+                      更新后，未通过 DMARC 验证的邮件将进入垃圾箱。请先确认所有以 {domain.name} 名义发信的服务（包括 OpenInbox 的发信服务及邮件订阅工具等第三方服务）均已通过验证。
+                      {s.dmarc.record && /rua=/i.test(s.dmarc.record) ? '您现有记录中配置的 DMARC 报告已可查看哪些邮件通过了验证。' : ''}
                     </div>
                     <div className="flex gap-2">
                       <Button size="xs" variant="primary" loading={busy === 'dmarc'} onClick={enforceDmarc}>
-                        Enforce DMARC
+                        启用强制策略
                       </Button>
                       <Button size="xs" variant="ghost" onClick={() => setEnforcing(false)}>
-                        Cancel
+                        取消
                       </Button>
                     </div>
                   </div>
@@ -520,35 +520,35 @@ function SenderLogoDialog({ domain, onClose }: { domain: DomainInfo; onClose: ()
               </LogoCheck>
               <LogoCheck
                 ok={s.https}
-                label={s.https ? 'Served over HTTPS' : 'Not served over HTTPS'}
+                label={s.https ? '已通过 HTTPS 提供服务' : '未通过 HTTPS 提供服务'}
                 action={
                   !s.https &&
                   httpsOrigin && (
                     <Button size="xs" icon={<Wrench />} loading={busy === 'https'} onClick={switchToHttps}>
-                      Fix
+                      修复
                     </Button>
                   )
                 }
               >
                 {s.https
-                  ? (s.logo?.url ?? 'From this app’s address.')
+                  ? (s.logo?.url ?? '通过当前面板地址提供服务。')
                   : httpsOrigin
-                    ? `Mail apps fetch logos over HTTPS only. Fix sets the app’s address to ${httpsOrigin}.`
-                    : 'Mail apps fetch logos over HTTPS only. Set the app’s https address in Admin → Settings.'}
+                    ? `邮件客户端仅通过 HTTPS 获取徽标。点击“修复”会将面板地址设为 ${httpsOrigin}。`
+                    : '邮件客户端仅通过 HTTPS 获取徽标。请在“管理后台 → 系统设置”中配置 HTTPS 面板地址。'}
               </LogoCheck>
               {s.logo && (
                 <LogoCheck
                   ok={s.record.current === s.record.expected}
-                  label={s.record.current === s.record.expected ? `${s.record.name} is in place` : `${s.record.name} doesn't match`}
+                  label={s.record.current === s.record.expected ? `${s.record.name} 记录正常` : `${s.record.name} 记录不匹配`}
                   action={
                     s.record.current !== s.record.expected && (
-                      <Button size="xs" icon={<Wrench />} loading={busy === 'record'} onClick={() => run('record', () => rewriteRecord().then(refresh), `${s.record.name} rewritten`)}>
-                        Fix
+                      <Button size="xs" icon={<Wrench />} loading={busy === 'record'} onClick={() => run('record', () => rewriteRecord().then(refresh), `${s.record.name} 已重写`)}>
+                        修复
                       </Button>
                     )
                   }
                 >
-                  {s.record.current === s.record.expected ? s.record.current : `Expected ${s.record.expected}, found ${s.record.current ?? 'none'}.`}
+                  {s.record.current === s.record.expected ? s.record.current : `期望值为 ${s.record.expected}，当前为 ${s.record.current ?? '未配置'}。`}
                 </LogoCheck>
               )}
             </div>
@@ -580,35 +580,35 @@ function AppDomainDialog({ domain, onClose, onDone }: { domain: DomainInfo; onCl
     <Dialog
       open
       onClose={result ? onDone : onClose}
-      title="Use your own address for the web app"
-      description="Cloudflare creates the DNS record and certificate. The workers.dev address keeps working."
+      title="自定义面板域名"
+      description="Cloudflare 将自动创建 DNS 记录与 SSL 证书，原有的 workers.dev 地址仍可继续访问。"
       footer={
         result ? (
           <Button variant="primary" onClick={onDone}>
-            Done
+            完成
           </Button>
         ) : (
           <>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose}>取消</Button>
             <Button variant="primary" loading={!!busy} onClick={() => run('attach', async () => setResult((await post<{ url: string }>(`/admin/domains/${domain.id}/app-domain`, { subdomain: sub })).url))}>
-              Attach
+              绑定域名
             </Button>
           </>
         )
       }
     >
       {result ? (
-        <Alert tone="success" title="Attached">
-          OpenInbox will answer at{' '}
+        <Alert tone="success" title="绑定成功">
+          待 Cloudflare 签发证书后（通常需一两分钟），OpenInbox 即可通过{' '}
           <a href={result} className="font-medium underline" target="_blank" rel="noreferrer">
             {result}
           </a>{' '}
-          within a minute or two, once Cloudflare issues the certificate. Sign in again there (sessions are per address).
+          访问。届时请在新域名下重新登录（登录会话按域名独立保存）。
         </Alert>
       ) : (
-        <Field label="Address">
+        <Field label="访问域名">
           <div className="flex h-9 overflow-hidden rounded-lg border border-border text-[13px] focus-within:border-primary focus-within:ring-3 focus-within:ring-[var(--ring)]">
-            <input className="min-w-0 flex-1 bg-surface px-3 outline-none" value={sub} onChange={(e) => setSub(e.target.value.trim())} aria-label="Subdomain" />
+            <input className="min-w-0 flex-1 bg-surface px-3 outline-none" value={sub} onChange={(e) => setSub(e.target.value.trim())} aria-label="子域名" />
             <span className="flex items-center border-l border-border bg-surface-2 px-3 text-muted">.{domain.name}</span>
           </div>
         </Field>
@@ -667,11 +667,11 @@ function AddDomainDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
       <Dialog
         open
         onClose={onAdded}
-        title={done ? `${zone?.name ?? 'The domain'} is ready` : `Setting up ${zone?.name ?? 'the domain'}`}
-        description={done ? 'Mail for this domain now arrives in OpenInbox. Create inboxes for it on the Inboxes page.' : 'Keep this open. It takes about 30 seconds.'}
+        title={done ? `${zone?.name ?? '域名'} 已就绪` : `正在配置 ${zone?.name ?? '域名'}`}
+        description={done ? '发往该域名的邮件现已可送达 OpenInbox。请前往“邮箱管理”页面为其创建邮箱地址。' : '请保持此窗口打开，配置大约需要 30 秒。'}
         footer={
           <Button variant="primary" onClick={onAdded} disabled={busy}>
-            {done ? 'Done' : 'Close'}
+            {done ? '完成' : '关闭'}
           </Button>
         }
       >
@@ -680,12 +680,12 @@ function AddDomainDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
           <div className="mt-4 flex items-center gap-2.5 rounded-lg bg-danger-soft px-3 py-2.5 text-[12.5px]">
             <CircleX className="h-[15px] w-[15px] shrink-0 text-danger" />
             <span className="min-w-0 flex-1">
-              <b className="font-semibold">Setup stopped</b>
-              {error.step ? ` at “${error.step}”` : ''}. {error.message}
+              <b className="font-semibold">配置已中止</b>
+              {error.step ? `（步骤：“${error.step}”）` : ''}。{error.message}
             </span>
             {domainId && (
               <Button size="xs" icon={<RotateCw />} onClick={() => setup(domainId)}>
-                Retry
+                重试
               </Button>
             )}
           </div>
@@ -697,35 +697,35 @@ function AddDomainDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
     <Dialog
       open
       onClose={onClose}
-      title="Add a domain"
-      description="Pick one of the zones on your Cloudflare account. OpenInbox turns on Email Routing, routes its mail here and adds DMARC if it's missing."
+      title="添加域名"
+      description="选择您 Cloudflare 账号下的一个域名（Zone）。OpenInbox 将自动开启 Email Routing、将邮件路由至此，并在缺失 DMARC 时自动补全。"
       footer={
         available.length ? (
           <>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose}>取消</Button>
             <Button variant="primary" loading={busy} disabled={!zoneId || (mx?.mxState === 'other' && !replaceMx)} onClick={add}>
-              Set up {zone?.name ?? 'domain'}
+              配置 {zone?.name ?? '域名'}
             </Button>
           </>
         ) : (
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>关闭</Button>
         )
       }
     >
       {zones.isLoading ? (
         <PageSpinner />
       ) : available.length === 0 ? (
-        <EmptyState icon={<Globe />} tone="warning" title="No more domains">
+        <EmptyState icon={<Globe />} tone="warning" title="没有更多可用域名">
           {all.some((z) => !z.connected)
-            ? `The Cloudflare token can't manage ${all.filter((z) => !z.connected).map((z) => z.name).join(', ')}. Add ${all.filter((z) => !z.connected).length === 1 ? 'it' : 'them'} to the token's zone resources in Cloudflare, then come back.`
-            : 'Every zone on this Cloudflare account is already connected. Add a new domain to Cloudflare first, then come back.'}
+            ? `当前 Cloudflare API 令牌无权管理 ${all.filter((z) => !z.connected).map((z) => z.name).join('、')}。请先在 Cloudflare 后台将其加入该令牌的区域（Zone）资源权限中，然后返回重试。`
+            : '当前 Cloudflare 账号下的所有域名均已接入。请先在 Cloudflare 中添加新域名，再返回此处配置。'}
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-2">
           {error && <Alert tone="danger">{error.message}</Alert>}
           {all.map((z) => {
             const on = z.id === zoneId;
-            const desc = z.connected ? 'Already set up' : z.usable === false ? "The Cloudflare token can't manage this domain. Add it to the token's zone resources." : on ? (inspection.isLoading ? 'Checking mail records…' : mx?.mxState === 'none' ? 'This domain does not receive mail yet.' : mx?.mxState === 'cloudflare' ? 'Email Routing is already on for this domain.' : mx?.mxState === 'other' ? `MX points to ${mx.mx[0]?.host}` : '') : '';
+            const desc = z.connected ? '已接入' : z.usable === false ? '当前 Cloudflare 令牌无权管理此域名，请将其加入令牌的区域资源权限中。' : on ? (inspection.isLoading ? '正在检查邮件记录…' : mx?.mxState === 'none' ? '该域名尚未配置收信记录。' : mx?.mxState === 'cloudflare' ? '该域名已开启 Email Routing。' : mx?.mxState === 'other' ? `MX 记录当前指向 ${mx.mx[0]?.host}` : '') : '';
             return (
               <button
                 key={z.id}
@@ -742,20 +742,20 @@ function AddDomainDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
                   <span className="block text-[13.5px] font-medium">{z.name}</span>
                   {desc && <span className="block truncate text-xs text-muted">{desc}</span>}
                 </span>
-                {on && mx?.mxState === 'other' && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11.5px] font-medium text-warning">MX elsewhere</span>}
+                {on && mx?.mxState === 'other' && <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11.5px] font-medium text-warning">MX 指向他处</span>}
               </button>
             );
           })}
           {mx?.mxState === 'other' && (
             <div className="mt-2 flex flex-col gap-3 rounded-[10px] border border-[color-mix(in_oklch,var(--warning)_35%,var(--border))] p-3.5">
               <div className="text-[13px]">
-                <b className="font-semibold text-warning">This domain receives mail elsewhere.</b> <span className="text-muted">Mail keeps going there until you replace these MX records.</span>
+                <b className="font-semibold text-warning">该域名当前在其他服务商处接收邮件。</b> <span className="text-muted">在替换以下 MX 记录前，邮件仍会投递至原服务商。</span>
               </div>
               <div className="overflow-hidden rounded-lg border border-border font-mono text-[12.5px]">
                 <div className="grid grid-cols-[60px_70px_1fr] bg-surface-2 px-3 py-2 font-sans text-xs font-medium text-faint">
-                  <span>Type</span>
-                  <span>Priority</span>
-                  <span>Value</span>
+                  <span>类型</span>
+                  <span>优先级</span>
+                  <span>记录值</span>
                 </div>
                 {mx.mx.map((r) => (
                   <div key={r.host} className="grid grid-cols-[60px_70px_1fr] border-t border-border px-3 py-2">
@@ -765,11 +765,11 @@ function AddDomainDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (
                   </div>
                 ))}
               </div>
-              <Checkbox checked={replaceMx} onChange={setReplaceMx} label="Replace them and move this domain's mail to OpenInbox" />
+              <Checkbox checked={replaceMx} onChange={setReplaceMx} label="替换上述记录并将该域名的邮件迁移至 OpenInbox" />
             </div>
           )}
-          {!!mx?.conflicts.length && <Alert tone="neutral">{mx.conflicts.map((c) => c.address).join(', ')} have their own routing rules and will bypass OpenInbox until disabled.</Alert>}
-          <p className="mt-1 text-xs text-faint">You can re-run or repair setup from this page at any time.</p>
+          {!!mx?.conflicts.length && <Alert tone="neutral">{mx.conflicts.map((c) => c.address).join('、')} 存在独立的路由转发规则，在停用前将绕过 OpenInbox。</Alert>}
+          <p className="mt-1 text-xs text-faint">您可随时在域名管理页面重新执行配置或一键修复。</p>
         </div>
       )}
     </Dialog>

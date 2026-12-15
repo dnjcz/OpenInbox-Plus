@@ -18,33 +18,33 @@ interface AuditEntry {
 }
 
 const LABELS: Record<string, string> = {
-  'setup.claimed': 'Claimed this instance',
-  'auth.login': 'Signed in',
-  'auth.owner_recovered': 'Recovered the owner account',
-  'account.password_changed': 'Changed their password',
-  'account.2fa_enabled': 'Turned on two-factor',
-  'account.2fa_disabled': 'Turned off two-factor',
-  'account.sessions_revoked': 'Signed out other sessions',
-  'user.created': 'Added a user',
-  'user.updated': 'Updated a user',
-  'user.deleted': 'Deleted a user',
-  'user.password_reset': 'Reset a password',
-  'user.2fa_reset': 'Reset two-factor',
-  'mailbox.created': 'Created an inbox',
-  'mailbox.deleted': 'Deleted an inbox',
-  'mailbox.members_changed': 'Changed inbox members',
-  'alias.created': 'Added an alias',
-  'domain.added': 'Added a domain',
-  'domain.removed': 'Removed a domain',
-  'domain.app_domain': 'Attached the app to a domain',
-  'provider.connected': 'Connected a sending provider',
-  'provider.removed': 'Removed a sending provider',
-  'cloudflare.token_replaced': 'Replaced the Cloudflare token',
-  'storage.r2_enabled': 'Turned on attachments (R2)',
-  'storage.mode': 'Changed the storage mode',
-  'settings.updated': 'Changed settings',
-  'crypto.reencrypted': 'Re-encrypted stored secrets',
-  'forwarding.added': 'Added a forwarding address',
+  'setup.claimed': '认领并初始化了此实例',
+  'auth.login': '登录了系统',
+  'auth.owner_recovered': '恢复了所有者账号',
+  'account.password_changed': '修改了登录密码',
+  'account.2fa_enabled': '开启了两步验证',
+  'account.2fa_disabled': '关闭了两步验证',
+  'account.sessions_revoked': '退出了其他登录会话',
+  'user.created': '添加了成员',
+  'user.updated': '更新了成员信息',
+  'user.deleted': '删除了成员',
+  'user.password_reset': '重置了密码',
+  'user.2fa_reset': '重置了两步验证',
+  'mailbox.created': '创建了邮箱',
+  'mailbox.deleted': '删除了邮箱',
+  'mailbox.members_changed': '变更了邮箱成员',
+  'alias.created': '添加了别名',
+  'domain.added': '添加了域名',
+  'domain.removed': '移除了域名',
+  'domain.app_domain': '绑定了应用自定义域名',
+  'provider.connected': '连接了发信服务商',
+  'provider.removed': '移除了发信服务商',
+  'cloudflare.token_replaced': '更换了 Cloudflare API 令牌',
+  'storage.r2_enabled': '启用了附件存储 (R2)',
+  'storage.mode': '更改了存储模式',
+  'settings.updated': '更新了系统设置',
+  'crypto.reencrypted': '使用新密钥重新加密了存储的凭据',
+  'forwarding.added': '添加了转发地址',
 };
 
 export function actionLabel(action: string): string {
@@ -86,23 +86,23 @@ function dayLabel(ms: number): string {
   const d = new Date(ms);
   const today = new Date();
   const yesterday = new Date(today.getTime() - 86_400_000);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+  if (d.toDateString() === today.toDateString()) return '今天';
+  if (d.toDateString() === yesterday.toDateString()) return '昨天';
+  return d.toLocaleDateString('zh-CN', { weekday: 'long', month: 'short', day: 'numeric', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 }
 
 export function ActivityRow({ entry: r, ip = true, relative }: { entry: Pick<AuditEntry, 'action' | 'target' | 'at' | 'by'> & { ip?: string | null }; ip?: boolean; relative?: boolean }) {
   const tile = actionTile(r.action);
   return (
     <div className={cn('grid min-h-[50px] items-center gap-3 border-b border-border px-5 py-2 text-[13px] last:border-b-0', ip ? 'grid-cols-[28px_26px_minmax(0,1fr)_auto] md:grid-cols-[28px_26px_minmax(0,1fr)_130px_70px]' : 'grid-cols-[28px_26px_minmax(0,1fr)_auto]')}>
-      <Avatar name={r.by ?? 'System'} address={r.by ?? 'system'} size={28} />
+      <Avatar name={r.by ?? '系统'} address={r.by ?? 'system'} size={28} />
       <span className={cn('grid h-[26px] w-[26px] place-items-center rounded-[7px] [&>svg]:h-[13px] [&>svg]:w-[13px]', tile.cls)}>{tile.icon}</span>
       <span className="min-w-0 truncate">
-        <b className="font-semibold">{r.by ?? 'System'}</b> <span className="text-muted">{actionPhrase(r.action)}</span> {r.target && <span className="font-medium">{r.target}</span>}
+        <b className="font-semibold">{r.by ?? '系统'}</b> <span className="text-muted">{actionPhrase(r.action)}</span> {r.target && <span className="font-medium">{r.target}</span>}
       </span>
       {ip && <span className="hidden truncate font-mono text-[11.5px] text-faint md:block">{r.ip}</span>}
       <span className="text-right text-xs text-faint tabular-nums" title={fullDate(r.at)}>
-        {relative ? timeAgo(r.at) : new Date(r.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+        {relative ? timeAgo(r.at) : new Date(r.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}
       </span>
     </div>
   );
@@ -124,13 +124,13 @@ export function ActivityPage() {
   }
   return (
     <div>
-      <PageHeader title="Activity" description="Sign-ins and changes to users, inboxes, domains, credentials and settings." />
+      <PageHeader title="操作日志" description="记录系统登录，以及对成员、邮箱、域名、凭据和系统设置的各项变更。" />
       {q.isLoading ? (
         <PageSpinner />
       ) : !rows.length ? (
         <Card>
-          <EmptyState icon={<Activity />} title="No activity yet">
-            Sign-ins and changes to users, inboxes, domains and settings are listed here.
+          <EmptyState icon={<Activity />} title="暂无操作日志">
+            登录记录及对成员、邮箱、域名和系统设置的变更将显示在这里。
           </EmptyState>
         </Card>
       ) : (
@@ -150,7 +150,7 @@ export function ActivityPage() {
       {q.hasNextPage && (
         <div className="mt-4 flex justify-center">
           <Button onClick={() => q.fetchNextPage()} loading={q.isFetchingNextPage}>
-            Load more
+            加载更多
           </Button>
         </div>
       )}

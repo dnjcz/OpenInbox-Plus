@@ -24,6 +24,7 @@ export interface UserRow {
   totp_secret: string | null;
   totp_enabled: number;
   totp_last_step: number;
+  allow_protocols: number;
   recovery_codes: string | null;
   preferences: string;
   created_at: number;
@@ -96,6 +97,7 @@ export interface UserSummary {
   status: 'active' | 'disabled';
   totpEnabled: boolean;
   mustChangePassword: boolean;
+  allowProtocols: boolean;
   createdAt: number;
   lastLoginAt: number | null;
   mailboxes: { id: number; address: string; canSend: boolean }[];
@@ -115,6 +117,7 @@ export async function listUsers(db: D1Database): Promise<UserSummary[]> {
     status: u.status,
     totpEnabled: !!u.totp_enabled,
     mustChangePassword: !!u.must_change_password,
+    allowProtocols: !!u.allow_protocols,
     createdAt: u.created_at,
     lastLoginAt: u.last_login_at,
     mailboxes: access.filter((a) => a.user_id === u.id).map((a) => ({ id: a.mailbox_id, address: a.address, canSend: !!a.can_send })),
@@ -135,6 +138,7 @@ export interface CreateUserInput {
   newMailbox?: { localPart: string; domainId: number } | null;
   mailboxIds?: number[];
   password?: string;
+  allowProtocols?: boolean;
 }
 
 export async function createUser(env: Env, actor: SessionUser, input: CreateUserInput, ip: string): Promise<{ id: number; email: string; password: string }> {
@@ -157,11 +161,12 @@ export async function createUser(env: Env, actor: SessionUser, input: CreateUser
   }
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw badRequest('Enter a valid login email.');
   for (const mailboxId of input.mailboxIds ?? []) statements.push(memberStatement(env.DB, mailboxId, userId, true));
+  const allowProtocols = actor.role === 'owner' && input.allowProtocols === true ? 1 : 0;
   try {
     await env.DB.batch([
       env.DB.prepare(
-        'INSERT INTO users (id, email, name, password_hash, role, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
-      ).bind(userId, email, input.name.trim(), await hashPassword(password), input.role, now),
+        'INSERT INTO users (id, email, name, password_hash, role, must_change_password, allow_protocols, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
+      ).bind(userId, email, input.name.trim(), await hashPassword(password), input.role, allowProtocols, now),
       ...statements,
       auditStmt(env.DB, { userId: actor.id, action: 'user.created', target: email, details: { role: input.role }, ip }),
     ]);
@@ -176,20 +181,25 @@ export async function updateUser(
   env: Env,
   actor: SessionUser,
   id: number,
-  patch: { name?: string; role?: 'admin' | 'member'; status?: 'active' | 'disabled'; email?: string },
+  patch: { name?: string; role?: 'admin' | 'member'; status?: 'active' | 'disabled'; email?: string; allowProtocols?: boolean },
   ip: string,
 ): Promise<void> {
   const u = await getUser(env.DB, id);
   if (u.role === 'owner' && (patch.role || patch.status === 'disabled')) throw forbidden('The owner cannot be demoted or disabled.');
   if (u.id === actor.id && patch.status === 'disabled') throw forbidden('You cannot disable yourself.');
+  if (patch.allowProtocols !== undefined && actor.role !== 'owner') {
+    throw forbidden('只有超级管理员可以修改客户端协议权限。');
+  }
+  const allowProtocols = patch.allowProtocols === undefined ? u.allow_protocols : patch.allowProtocols ? 1 : 0;
   const email = patch.email?.trim().toLowerCase() ?? u.email;
   try {
     await env.DB.batch([
-      env.DB.prepare('UPDATE users SET name = ?, role = ?, status = ?, email = ? WHERE id = ?').bind(
+      env.DB.prepare('UPDATE users SET name = ?, role = ?, status = ?, email = ?, allow_protocols = ? WHERE id = ?').bind(
         patch.name?.trim() ?? u.name,
         patch.role ?? u.role,
         patch.status ?? u.status,
         email,
+        allowProtocols,
         id,
       ),
       ...(patch.status === 'disabled' ? [env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id)] : []),

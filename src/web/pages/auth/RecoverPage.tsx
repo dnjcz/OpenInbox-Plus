@@ -32,28 +32,28 @@ export function RecoverPage() {
   };
 
   return (
-    <AuthLayout title="Recover the owner account" subtitle="Members and admins: ask an admin to reset your password." footer={<Link to="/login" className="hover:text-fg">Back to sign in</Link>}>
+    <AuthLayout title="找回所有者账号" subtitle="普通成员和管理员请联系管理员重置密码。" footer={<Link to="/login" className="hover:text-fg">返回登录</Link>}>
       {done ? (
         <div className="space-y-4">
-          <Alert tone="success" title="Password reset">Two-factor authentication was turned off for the owner account. Sign in and turn it back on in Account settings.</Alert>
+          <Alert tone="success" title="密码已重置">所有者账号的双重验证（2FA）已关闭。请登录后前往“账号设置”重新开启。</Alert>
           <Button variant="primary" className="w-full justify-center" onClick={() => navigate('/login')}>
-            Sign in
+            前往登录
           </Button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           {error && <Alert tone="danger">{error}</Alert>}
-          <Field label="Owner email" id="email">
+          <Field label="所有者邮箱" id="email">
             <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
-          <Field label="Recovery key" id="key" hint="The key shown once during setup. It is the Worker's ENCRYPTION_KEY secret.">
+          <Field label="恢复密钥" id="key" hint="初始设置时仅显示一次的密钥，即该 Worker 的 ENCRYPTION_KEY 机密环境变量。">
             <PasswordInput id="key" required value={key} onChange={(e) => setKey(e.target.value)} />
           </Field>
-          <Field label="New password" id="password">
+          <Field label="新密码" id="password">
             <PasswordInput id="password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Button type="submit" variant="primary" className="w-full justify-center" loading={busy}>
-            Reset password
+            重置密码
           </Button>
         </form>
       )}

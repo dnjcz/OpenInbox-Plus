@@ -51,9 +51,9 @@ mail.get('/mailboxes', async (c) => {
   if (!access.length) return c.json([]);
   const ids = access.map((a) => a.mailboxId);
   const [boxes, addresses, labels, unread] = await Promise.all([
-    all<{ id: number; address: string; display_name: string; kind: string; signature: string; state: number }>(
+    all<{ id: number; address: string; display_name: string; kind: 'personal' | 'shared'; is_mcp: number; is_external: number; signature: string; state: number }>(
       c.env.DB,
-      `SELECT id, address, display_name, kind, signature, state FROM mailboxes WHERE id IN (${placeholders(ids.length)}) ORDER BY address`,
+      `SELECT id, address, display_name, kind, is_mcp, is_external, signature, state FROM mailboxes WHERE id IN (${placeholders(ids.length)}) ORDER BY address`,
       ...ids,
     ),
     all<{ id: number; address: string; mailbox_id: number; is_primary: number; display_name: string | null }>(
@@ -73,7 +73,8 @@ mail.get('/mailboxes', async (c) => {
       id: b.id,
       address: b.address,
       displayName: b.display_name,
-      kind: b.kind,
+      kind: b.is_mcp ? ('mcp' as const) : b.kind,
+      isExternal: !!b.is_external,
       canSend: access.find((a) => a.mailboxId === b.id)?.canSend ?? false,
       signature: b.signature,
       state: b.state,

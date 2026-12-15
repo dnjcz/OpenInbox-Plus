@@ -97,7 +97,7 @@ export async function cloudflareUsage(env: Env, settings: AppSettings, fresh = f
     10 * 60_000,
     async () => {
       const cf = await cfFromEnv(env, settings).catch(() => null);
-      if (!cf || !settings.cfAccountId) return { available: false, reason: 'Connect a Cloudflare token to see usage.', fetchedAt: Date.now() };
+      if (!cf || !settings.cfAccountId) return { available: false, reason: '连接 Cloudflare 令牌后才能查看用量。', fetchedAt: Date.now() };
       const since = new Date(startOfUtcDay()).toISOString();
       const account = settings.cfAccountId;
       const errors: string[] = [];
@@ -118,8 +118,8 @@ export async function cloudflareUsage(env: Env, settings: AppSettings, fresh = f
         return {
           available: false,
           reason: errors.some((e) => /authoriz|permission|access/i.test(e))
-            ? 'The Cloudflare token needs Account Analytics: Read to show usage.'
-            : `Usage unavailable: ${errors[0] ?? 'no data'}`,
+            ? '令牌需要“账户分析：读取”权限才能显示用量。'
+            : `用量暂不可用：${errors[0] ?? '没有数据'}`,
           fetchedAt: Date.now(),
         };
       }
@@ -144,20 +144,22 @@ export async function cloudflareUsage(env: Env, settings: AppSettings, fresh = f
         if (settings.storageMode === 'r2' && settings.r2Enc) {
           try {
             const r2 = await decryptJson<R2Config>(env, settings.r2Enc);
-            const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
-            const rd = await cf.graphql<{ viewer: { accounts: { storage: { max: { payloadSize: number; metadataSize: number; objectCount: number } }[]; ops: { sum: { requests: number }; dimensions: { actionType: string } }[] }[] } }>(
-              R2_QUERY,
-              { account: settings.cfAccountId, since: monthStart, bucket: r2.bucket },
-            );
-            const acc = rd.viewer.accounts[0];
-            const s = acc?.storage[0]?.max;
-            let classA = 0;
-            let classB = 0;
-            for (const o of acc?.ops ?? []) {
-              if (CLASS_A.has(o.dimensions.actionType)) classA += o.sum.requests;
-              else classB += o.sum.requests;
+            if (!r2.useVpc && !r2.endpoint) {
+              const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+              const rd = await cf.graphql<{ viewer: { accounts: { storage: { max: { payloadSize: number; metadataSize: number; objectCount: number } }[]; ops: { sum: { requests: number }; dimensions: { actionType: string } }[] }[] } }>(
+                R2_QUERY,
+                { account: settings.cfAccountId, since: monthStart, bucket: r2.bucket },
+              );
+              const acc = rd.viewer.accounts[0];
+              const s = acc?.storage[0]?.max;
+              let classA = 0;
+              let classB = 0;
+              for (const o of acc?.ops ?? []) {
+                if (CLASS_A.has(o.dimensions.actionType)) classA += o.sum.requests;
+                else classB += o.sum.requests;
+              }
+              usage.r2 = { storageBytes: (s?.payloadSize ?? 0) + (s?.metadataSize ?? 0), objects: s?.objectCount ?? 0, classA, classB, limitBytes: FREE_LIMITS.r2StorageBytes };
             }
-            usage.r2 = { storageBytes: (s?.payloadSize ?? 0) + (s?.metadataSize ?? 0), objects: s?.objectCount ?? 0, classA, classB, limitBytes: FREE_LIMITS.r2StorageBytes };
           } catch {
             usage.r2 = null;
           }

@@ -41,7 +41,7 @@ export function PickTimeDialog({
       size="sm"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>取消</Button>
           <Button
             variant="primary"
             disabled={!valid}
@@ -56,17 +56,17 @@ export function PickTimeDialog({
       }
     >
       <div className="grid grid-cols-[1fr_130px] gap-2.5">
-        <Field label="Date">
+        <Field label="日期">
           <div className="relative">
             <CalendarClock className="pointer-events-none absolute top-1/2 left-2.5 h-[15px] w-[15px] -translate-y-1/2 text-faint" />
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="pl-8" />
           </div>
         </Field>
-        <Field label="Time">
+        <Field label="时间">
           <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </Field>
       </div>
-      {date && time && !valid && <p className="mt-2 text-xs text-danger">Pick a time at least a minute from now.</p>}
+      {date && time && !valid && <p className="mt-2 text-xs text-danger">请选择至少 1 分钟后的时间。</p>}
     </Dialog>
   );
 }

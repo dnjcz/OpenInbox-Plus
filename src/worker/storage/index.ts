@@ -18,14 +18,30 @@ export interface BlobStore {
 
 const r2Cache = new Map<string, R2S3Store>();
 
+export function envS3Config(env: Env): R2Config | null {
+  if (!env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY) return null;
+  return {
+    bucket: env.S3_BUCKET,
+    accessKeyId: env.S3_ACCESS_KEY_ID,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    endpoint: env.S3_ENDPOINT?.trim() || undefined,
+    region: env.S3_REGION?.trim() || 'auto',
+    useVpc: env.S3_USE_VPC === 'true' || (!env.S3_ENDPOINT?.trim() && !!env.S3_STORAGE),
+  };
+}
+
 export async function r2Store(env: Env, settings: AppSettings): Promise<R2S3Store | null> {
-  if (!settings.r2Enc) return null;
-  let store = r2Cache.get(settings.r2Enc);
-  if (!store) {
-    store = new R2S3Store(await decryptJson<R2Config>(env, settings.r2Enc));
-    r2Cache.set(settings.r2Enc, store);
+  if (settings.r2Enc) {
+    let store = r2Cache.get(settings.r2Enc);
+    if (!store) {
+      store = new R2S3Store(await decryptJson<R2Config>(env, settings.r2Enc), env.S3_STORAGE);
+      r2Cache.set(settings.r2Enc, store);
+    }
+    return store;
   }
-  return store;
+  const fallback = envS3Config(env);
+  if (!fallback) return null;
+  return new R2S3Store(fallback, env.S3_STORAGE);
 }
 
 // The store new data is written to.

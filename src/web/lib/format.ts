@@ -1,27 +1,27 @@
 import type { Address } from './types';
 
-const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const rtf = new Intl.RelativeTimeFormat('zh-CN', { numeric: 'auto' });
 
 export function timeAgo(ms: number, now = Date.now()): string {
   const diff = ms - now;
   const abs = Math.abs(diff);
-  if (abs < 45_000) return 'just now';
+  if (abs < 45_000) return '刚刚';
   if (abs < 3_600_000) return rtf.format(Math.round(diff / 60_000), 'minute');
   if (abs < 86_400_000) return rtf.format(Math.round(diff / 3_600_000), 'hour');
   if (abs < 30 * 86_400_000) return rtf.format(Math.round(diff / 86_400_000), 'day');
-  return new Date(ms).toLocaleDateString();
+  return new Date(ms).toLocaleDateString('zh-CN');
 }
 
 // Like mail clients: time today, "Mon 3" this week... date otherwise.
 export function listDate(ms: number, now = new Date()): string {
   const d = new Date(ms);
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('zh-CN', { hour: 'numeric', minute: '2-digit' });
+  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' });
+  return d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 export function fullDate(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return new Date(ms).toLocaleString('zh-CN', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 export function bytes(n: number | null | undefined): string {
@@ -42,7 +42,7 @@ export function num(n: number | null | undefined): string {
   // Compact figures always use K and M, the units Cloudflare quotes its limits in. Some locales
   // would print 5m or 50L for the same 5,000,000.
   if (n >= 100_000) return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n);
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(n);
 }
 
 export function pct(used: number, limit: number): number {

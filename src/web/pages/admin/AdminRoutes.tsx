@@ -13,14 +13,14 @@ import { ActivityPage } from './ActivityPage';
 import { AdminSettingsPage } from './AdminSettingsPage';
 
 const items = [
-  { to: '/admin', label: 'Overview', Icon: LayoutGrid, end: true },
-  { to: '/admin/inboxes', label: 'Inboxes', Icon: Inbox },
-  { to: '/admin/users', label: 'Users', Icon: UsersRound },
-  { to: '/admin/domains', label: 'Domains', Icon: Globe },
-  { to: '/admin/integrations', label: 'Integrations', Icon: Plug },
-  { to: '/admin/mailflow', label: 'Mail flow', Icon: Waypoints },
-  { to: '/admin/activity', label: 'Activity', Icon: Activity },
-  { to: '/admin/settings', label: 'Settings', Icon: Settings },
+  { to: '/admin', label: '概览', Icon: LayoutGrid, end: true },
+  { to: '/admin/inboxes', label: '邮箱管理', Icon: Inbox },
+  { to: '/admin/users', label: '成员管理', Icon: UsersRound },
+  { to: '/admin/domains', label: '域名管理', Icon: Globe },
+  { to: '/admin/integrations', label: '集成服务', Icon: Plug },
+  { to: '/admin/mailflow', label: '邮件流日志', Icon: Waypoints },
+  { to: '/admin/activity', label: '操作日志', Icon: Activity },
+  { to: '/admin/settings', label: '系统设置', Icon: Settings },
 ];
 
 function AdminLayout() {
@@ -32,7 +32,7 @@ function AdminLayout() {
     <div className="flex h-full min-h-0 flex-col md:flex-row">
       <aside className="flex shrink-0 flex-col border-b border-border md:w-[232px] md:border-r md:border-b-0">
         <nav className="scroll-thin flex gap-px overflow-x-auto p-2 md:flex-col md:px-2.5 md:py-3.5">
-          <div className="hidden h-[26px] items-center px-2.5 text-[11.5px] font-medium text-faint md:flex">Admin</div>
+          <div className="hidden h-[26px] items-center px-2.5 text-[11.5px] font-medium text-faint md:flex">管理后台</div>
           {items.map(({ to, label, Icon, end }) => (
             <NavLink
               key={to}
@@ -55,7 +55,7 @@ function AdminLayout() {
           {o && (
             <span className="flex items-center gap-1.5 font-medium text-fg">
               <span className={cn('h-[7px] w-[7px] rounded-full', problems ? 'bg-warning' : 'bg-success')} />
-              {problems ? `${problems} ${problems === 1 ? 'problem needs' : 'problems need'} attention` : 'All systems normal'}
+              {problems ? `${problems} 项异常待处理` : '所有系统运行正常'}
             </span>
           )}
           <span className="truncate">

@@ -7,7 +7,7 @@ import { ProviderError, type DomainSetup, type OutgoingMessage, type ProviderAda
 export interface SmtpConfig {
   host: string;
   port: number;
-  security: 'tls' | 'starttls';
+  security: 'tls' | 'starttls' | 'none';
   username: string;
   password: string;
 }
@@ -93,7 +93,7 @@ export async function smtpSession(
   connect: ConnectFn = cfConnect,
 ): Promise<string | null> {
   if (cfg.port === 25) throw new ProviderError('Port 25 is blocked on Cloudflare Workers. Use 587 or 465.');
-  let socket = connect({ hostname: cfg.host, port: cfg.port }, { secureTransport: cfg.security === 'tls' ? 'on' : 'starttls', allowHalfOpen: false });
+  let socket = connect({ hostname: cfg.host, port: cfg.port }, { secureTransport: cfg.security === 'tls' ? 'on' : cfg.security === 'starttls' ? 'starttls' : 'off', allowHalfOpen: false });
   let io = new SmtpIo(socket);
   try {
     const greeting = await io.reply();
@@ -163,7 +163,19 @@ export class SmtpAdapter implements ProviderAdapter {
       this.config,
       helo,
       async (io) => {
-        await io.command(`MAIL FROM:<${m.from.address}>`, [250]);
+        // Some providers (QQ, 163, many shared hosts) only accept the login account as the
+        // envelope sender. If our address is refused and the login is an address, retry with it;
+        // the From header the recipient sees is unchanged.
+        const login = this.config.username.trim();
+        try {
+          await io.command(`MAIL FROM:<${m.from.address}>`, [250]);
+        } catch (e) {
+          const refused = e instanceof ProviderError && e.status !== undefined && e.status >= 500 && e.status < 600;
+          const loginIsAddress = /^[^\s\p{Cc}<>]+@[^\s\p{Cc}<>]+$/u.test(login) && login.toLowerCase() !== m.from.address.toLowerCase();
+          if (!refused || !loginIsAddress) throw e;
+          await io.command('RSET', [250]);
+          await io.command(`MAIL FROM:<${login}>`, [250]);
+        }
         for (const r of recipients) await io.command(`RCPT TO:<${r}>`, [250, 251]);
         await io.command('DATA', [354]);
         const body = dotStuff(m.raw);

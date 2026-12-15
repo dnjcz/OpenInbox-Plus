@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import type { AppBindings } from '../types';
 import { body } from '../lib/validate';
-import { passwordChangeSchema, profileSchema, totpSchema, trustedSenderSchema } from '../../shared/schemas';
+import { passwordChangeSchema, profileSchema, protocolPasswordNameSchema, totpSchema, trustedSenderSchema } from '../../shared/schemas';
 import { all, first, run } from '../db/db';
 import { currentUser, clientIp } from '../auth/middleware';
 import { verifyPassword } from '../lib/password';
@@ -11,6 +11,14 @@ import { hashRecoveryCode, matchTotpStep, newRecoveryCodes, newTotpSecret, otpau
 import { badRequest, HttpError, notFound } from '../lib/errors';
 import { changePassword, type UserRow } from '../services/users';
 import { audit } from '../services/audit';
+import {
+  createProtocolPassword,
+  deleteProtocolPassword,
+  listProtocolPasswords,
+  renameProtocolPassword,
+  resetProtocolPassword,
+} from '../services/protocols';
+import { intParam } from '../lib/validate';
 
 export const account = new Hono<AppBindings>();
 
@@ -113,5 +121,42 @@ account.post('/trusted-senders', async (c) => {
 account.delete('/trusted-senders/:pattern', async (c) => {
   const user = currentUser(c);
   await run(c.env.DB, 'DELETE FROM trusted_senders WHERE user_id = ? AND pattern = ?', user.id, decodeURIComponent(c.req.param('pattern')));
+  return c.json({ ok: true });
+});
+
+account.get('/protocol-passwords', async (c) => {
+  const user = currentUser(c);
+  return c.json(await listProtocolPasswords(c.env.DB, user.id));
+});
+
+account.post('/protocol-passwords', async (c) => {
+  const user = currentUser(c);
+  const { name } = await body(c, protocolPasswordNameSchema);
+  const res = await createProtocolPassword(c.env.DB, user.id, name);
+  await audit(c.env.DB, { userId: user.id, action: 'account.protocol_password_created', target: name, ip: clientIp(c) });
+  return c.json(res);
+});
+
+account.post('/protocol-passwords/:id/reset', async (c) => {
+  const user = currentUser(c);
+  const id = intParam(c, 'id');
+  const res = await resetProtocolPassword(c.env.DB, user.id, id);
+  await audit(c.env.DB, { userId: user.id, action: 'account.protocol_password_reset', target: String(id), ip: clientIp(c) });
+  return c.json(res);
+});
+
+account.patch('/protocol-passwords/:id', async (c) => {
+  const user = currentUser(c);
+  const id = intParam(c, 'id');
+  const { name } = await body(c, protocolPasswordNameSchema);
+  await renameProtocolPassword(c.env.DB, user.id, id, name);
+  return c.json({ ok: true });
+});
+
+account.delete('/protocol-passwords/:id', async (c) => {
+  const user = currentUser(c);
+  const id = intParam(c, 'id');
+  await deleteProtocolPassword(c.env.DB, user.id, id);
+  await audit(c.env.DB, { userId: user.id, action: 'account.protocol_password_deleted', target: String(id), ip: clientIp(c) });
   return c.json({ ok: true });
 });

@@ -1,14 +1,15 @@
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
-import { CalendarClock, Download, Forward, Funnel, MonitorSmartphone, Palette, PenLine, ShieldCheck, Tag, UserRound } from 'lucide-react';
+import { CalendarClock, Download, Forward, Funnel, KeyRound, MonitorSmartphone, Palette, PenLine, ShieldCheck, Tag, UserRound } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { AppearanceSettings, DevicesSettings, ProfileSettings, SecuritySettings } from './AccountSettings';
+import { AppearanceSettings, DevicesSettings, ProfileSettings, ProtocolSettings, SecuritySettings } from './AccountSettings';
 import { MAIL_SECTIONS, MailboxSettings, type MailSection } from './MailboxSettings';
 
 const ACCOUNT = [
-  { to: 'profile', label: 'Profile', Icon: UserRound, element: <ProfileSettings /> },
-  { to: 'appearance', label: 'Appearance', Icon: Palette, element: <AppearanceSettings /> },
-  { to: 'security', label: 'Security', Icon: ShieldCheck, element: <SecuritySettings /> },
-  { to: 'devices', label: 'Devices', Icon: MonitorSmartphone, element: <DevicesSettings /> },
+  { to: 'profile', label: '个人资料', Icon: UserRound, element: <ProfileSettings /> },
+  { to: 'appearance', label: '外观', Icon: Palette, element: <AppearanceSettings /> },
+  { to: 'security', label: '安全设置', Icon: ShieldCheck, element: <SecuritySettings /> },
+  { to: 'protocols', label: '客户端协议', Icon: KeyRound, element: <ProtocolSettings /> },
+  { to: 'devices', label: '登录设备', Icon: MonitorSmartphone, element: <DevicesSettings /> },
 ];
 
 const MAIL_ICONS: Record<MailSection, typeof UserRound> = {
@@ -43,9 +44,9 @@ export default function SettingsPage() {
     <div className="flex h-full min-h-0 flex-col md:flex-row">
       <aside className="shrink-0 border-b border-border md:w-[232px] md:border-r md:border-b-0">
         <nav className="scroll-thin flex gap-px overflow-x-auto p-2 md:flex-col md:px-2.5 md:py-3.5">
-          {heading('Account', true)}
+          {heading('账号设置', true)}
           {ACCOUNT.map((a) => link(a.to, a.label, a.Icon))}
-          {heading('Mail')}
+          {heading('邮箱设置')}
           {MAIL_SECTIONS.map((m) => link(m.id, m.label, MAIL_ICONS[m.id], search))}
         </nav>
       </aside>

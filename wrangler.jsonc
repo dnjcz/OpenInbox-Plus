@@ -28,7 +28,72 @@
     "crons": ["* * * * *", "17 3 * * *"]
   },
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   },
-  "upload_source_maps": true
+  "upload_source_maps": true,
+  "env": {
+    "flys": {
+      "name": "openinbox-flys",
+      "account_id": "afe1949d1a44cddc7016964524fa49c0",
+      "workers_dev": true,
+      "vars": {
+        "S3_BUCKET": "openinbox-flys",
+        "S3_USE_VPC": "true"
+      },
+      "vpc_services": [
+        {
+          "binding": "S3_STORAGE",
+          "service_id": "01a2743d-2d7e-7e21-843a-42f6a22f5251"
+        }
+      ],
+      "routes": [
+        {
+          "pattern": "mail.flys.space",
+          "zone_id": "1dae94b45b9214d8f28c2562d9a97c05",
+          "custom_domain": true
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "openinbox-flys",
+          "database_id": "2e360c99-5fb1-4530-80cc-17a75903e642",
+          "migrations_dir": "src/worker/db/migrations"
+        }
+      ]
+    },
+    "cx": {
+      "name": "openinbox-cx",
+      "account_id": "afe1949d1a44cddc7016964524fa49c0",
+      "workers_dev": true,
+      "vars": {
+        "S3_BUCKET": "openinbox-cx",
+        "S3_USE_VPC": "true"
+      },
+      "vpc_services": [
+        {
+          "binding": "S3_STORAGE",
+          "service_id": "01a2743d-2d7e-7e21-843a-42f6a22f5251"
+        }
+      ],
+      "routes": [
+        {
+          "pattern": "mail.cx-studio.cn",
+          "zone_id": "2c665ca4226e4301dc6f3efdc8f4f824",
+          "custom_domain": true
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "openinbox-cx",
+          "database_id": "f81c46ce-1c0c-45ca-8dc1-68ca76d01c57",
+          "migrations_dir": "src/worker/db/migrations"
+        }
+      ]
+    }
+  }
 }
