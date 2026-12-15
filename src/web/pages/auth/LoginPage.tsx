@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Monitor } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { post, errorText } from '../../lib/api';
 import { useRefreshSession, useSession } from '../../lib/session';
@@ -47,6 +48,17 @@ export function LoginPage() {
           登录
         </Button>
       </form>
+      {typeof navigator !== 'undefined' && !navigator.userAgent.includes('Electron') && (
+        <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2.5 text-muted">
+            <Monitor className="h-4 w-4 shrink-0 text-primary-text" />
+            <span>推荐使用 Windows 桌面端（支持系统通知与开机自启）</span>
+          </div>
+          <Link to="/download" className="shrink-0 font-medium text-primary-text hover:underline">
+            前往下载
+          </Link>
+        </div>
+      )}
     </AuthLayout>
   );
 }

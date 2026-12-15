@@ -6,6 +6,7 @@ import { PageSpinner } from './components/ui/misc';
 import { Button } from './components/ui/button';
 import { SetupPage } from './pages/setup/SetupPage';
 import { LoginPage } from './pages/auth/LoginPage';
+import { DownloadPage } from './pages/DownloadPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
 import { TwoFactorPage } from './pages/auth/TwoFactorPage';
 import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
@@ -40,6 +41,7 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/recover" element={<RecoverPage />} />
+        <Route path="/download" element={<DownloadPage />} />
         <Route path="*" element={<Navigate to={`/login${location.pathname !== '/' ? `?next=${encodeURIComponent(location.pathname + location.search)}` : ''}`} replace />} />
       </Routes>
     );
@@ -50,6 +52,7 @@ export function App() {
   return (
     <Suspense fallback={<PageSpinner />}>
       <Routes>
+        <Route path="/download" element={<DownloadPage />} />
         <Route element={<AppShell />}>
           <Route path="/mail/*" element={<MailPage />} />
           {isAdmin && <Route path="/admin/*" element={<AdminRoutes />} />}

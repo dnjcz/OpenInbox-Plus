@@ -82,7 +82,8 @@ app.use('*', async (c, next) => {
     path.startsWith('/api/bimi/') ||
     path === '/api/mcp' ||
     path.startsWith('/api/mcp/') ||
-    path.startsWith('/api/protocol/')
+    path.startsWith('/api/protocol/') ||
+    path.startsWith('/api/desktop/')
   ) {
     return next();
   }
@@ -111,6 +112,21 @@ app.route('/account', account);
 
 app.use('/admin/*', requireUser, requireAdmin);
 app.route('/admin', admin);
+
+app.get('/desktop/version', (c) =>
+  c.json({
+    version: '1.2.0',
+    releaseDate: '2026-12-16',
+    fileName: 'openinbox-Plus-Windows-Setup-V1.2.0.exe',
+    downloadUrl: '/downloads/openinbox-Plus-Windows-Setup-V1.2.0.exe',
+    changelog: [
+      '新增 Windows 原生系统通知（支持 Windows 通知中心）与免打扰模式',
+      '新增启动时版本检查与更新提示弹窗',
+      '修复开机自启动网络未就绪导致白屏问题（自动重试连接）',
+      '托盘右键菜单新增「重新加载网页」「重新启动」「免打扰」开关',
+    ],
+  }),
+);
 
 app.use('*', requireUser);
 app.route('/external-accounts', external);
