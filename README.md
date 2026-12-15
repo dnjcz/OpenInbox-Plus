@@ -2,29 +2,41 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/logos/openinbox-lockup-dark.png">
-  <img src="assets/logos/openinbox-lockup-light.png" width="320" alt="OpenInbox">
+  <img src="assets/logos/openinbox-lockup-light.png" width="320" alt="OpenInbox-Plus">
 </picture>
 
-### Free, unlimited business email on your own domains
+# OpenInbox-Plus
 
-Unlimited users, mailboxes, aliases and domains, hosted entirely in your own free Cloudflare account.<br>
-No per-seat fees, no servers to run, no vendor holding your mail.
+### 基于 OpenInbox 二次开发的个人/团队邮件客户端与邮局系统
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sums001/OpenInbox)
+免费、无限制的自建域名邮箱，完全托管在你自己的 Cloudflare 账号中（Workers + D1）。<br>
+新增 **全中文界面**、**第三方邮箱托管与双向同步**、**IMAP/SMTP/POP3 协议网关**、**AI MCP 邮箱接入** 与 **Windows 桌面客户端支持**。
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/dnjcz/OpenInbox-Plus)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-6366f1.svg)](LICENSE)
 ![Runs on Cloudflare Workers](https://img.shields.io/badge/runs%20on-Cloudflare%20Workers-f38020?logo=cloudflare&logoColor=white)
 ![Status: beta](https://img.shields.io/badge/status-beta-yellow.svg)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
+[![Upstream](https://img.shields.io/badge/upstream-sums001%2FOpenInbox-blue.svg)](https://github.com/sums001/OpenInbox)
 
-[Features](#features) · [Screenshots](#screenshots) · [Deploy](#deploy) · [Roadmap](#roadmap) · [Contributing](#contributing)
+[关于](#关于-openinbox-plus) · [Features](#features) · [Deploy](#deploy) · [License](#license)
 
 </div>
 
 ![OpenInbox: unlimited business email, forever free](assets/openinbox-social-preview-1280x640.png)
 
+## 关于 OpenInbox-Plus
+
+本项目基于 [sums001/OpenInbox](https://github.com/sums001/OpenInbox) 二次开发，在保留原版零成本 Cloudflare Workers + D1 架构的基础上，增加了以下核心能力：
+
+- **全中文界面**：Web 邮箱与管理后台全面中文化，优化深色模式下的表单与下拉菜单显示。
+- **第三方邮箱托管与双向同步**：支持接入 QQ、163、企业邮箱等外部 IMAP/POP3/SMTP 账号（支持 `SSL/TLS`、`STARTTLS`、`无加密（明文）`），支持统一收件箱与已读/星标/删除双向状态同步。
+- **IMAP / SMTP / POP3 协议网关**：管理员可按用户授权开通传统邮件协议，用户可生成、重命名、重置与删除独立的应用专用密码。
+- **AI MCP 邮箱接入**：支持创建 MCP 邮箱并生成一键配置提示词，方便 AI Agent 直接收发邮件。
+- **Windows 桌面客户端**：支持开机自启动、托盘常驻、新邮件桌面消息提醒与提示音。
+
 > [!WARNING]
-> **OpenInbox is in beta.** It may have bugs and needs extensive testing. Try it on a spare domain before you rely on it for important mail. See [Project status](#project-status).
+> **OpenInbox-Plus 处于持续迭代中。** 建议先在测试域名上验证后再用于主力业务邮箱。
 
 ## Contents
 
